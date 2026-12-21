@@ -9,7 +9,7 @@
   --lime: #b4f953;
   --olive: #1e2812;
   --muted: #a3a3a3;
-  --edge: #303030;
+  --edge: #262626;
   --ink: #0a0a0a;
   font: 15px/1.5 Inter,system-ui,sans-serif;
   background: var(--ink);
@@ -412,6 +412,15 @@ textarea {
 }
 progress {
   max-width: 100%;
+}
+.overall {
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.overall progress {
+  width: 100%;
+  accent-color: var(--lime);
 }
 .queue .primary,
 .review .primary {

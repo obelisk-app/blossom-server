@@ -1,18 +1,29 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "@std/path";
-import {
-  clearPubkeysFileCache,
-  loadPubkeysFile,
-  parsePubkeysFile,
-  ruleHasPubkey,
-  ruleIsPubkeyScoped,
-} from "../../src/config/pubkeys-file.ts";
-import { getFileRule } from "../../src/prune/rules.ts";
-import { StorageRuleSchema } from "../../src/config/schema.ts";
+import { clearPubkeysFileCache, loadPubkeysFile, parsePubkeysFile, ruleHasPubkey, ruleIsPubkeyScoped } from "../../src/config/pubkeys-file.ts";
+import { getFileRule, pubkeyAllowedByRules } from "../../src/prune/rules.ts";
+import { ConfigSchema, StorageRuleSchema } from "../../src/config/schema.ts";
+import { RuleStore } from "../../src/policy/rule-store.ts";
 
 const A = "a".repeat(64);
 const B = "b".repeat(64);
 const C = "c".repeat(64);
+
+Deno.test("File scope survives active rule conversion, mirror prechecks and disabled rules", async () => {
+  const path = await Deno.makeTempFile();
+  try {
+    await Deno.writeTextFile(path, A);
+    const rule = { type: "*", expiration: "1 day", pubkeysFile: path };
+    const store = new RuleStore([rule, { ...rule, enabled: false, pubkeys: [B] }]);
+    assert(pubkeyAllowedByRules(A, store.current(), true));
+    assert(!pubkeyAllowedByRules(B, store.current(), true));
+    assertEquals(ConfigSchema.safeParse({ dashboard: { enabled: true }, storage: { rules: [rule] } }).success, false);
+    assertEquals(ConfigSchema.safeParse({ operator: { publicKey: C, stateDir: "/fixture" }, dashboard: { enabled: true } }).success, false);
+  } finally {
+    await Deno.remove(path);
+    clearPubkeysFileCache();
+  }
+});
 
 Deno.test("parsePubkeysFile: one hex key per line, comments and junk ignored", () => {
   const set = parsePubkeysFile(

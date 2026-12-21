@@ -1,5 +1,5 @@
-import type { FileStatus, NostrProvider, UploadFile } from "./types.ts";
-import { sha256Hex } from "./helpers.ts";
+import type { NostrProvider } from "./types.ts";
+import { createLimiter } from "./scheduler.ts";
 
 export const MAX_X_TAGS_PER_EVENT = 60;
 
@@ -15,32 +15,65 @@ export async function getNostrProvider(
   return signer;
 }
 
-/**
- * Hash all files in the batch sequentially, reporting status as each starts.
- * Returns a map of upload-file id → hex sha256.
- */
-export async function hashBatch(
-  files: UploadFile[],
-  onFileStatus: (id: string, status: FileStatus) => void,
-): Promise<Map<string, string>> {
-  const results = new Map<string, string>();
-  for (const uf of files) {
-    onFileStatus(uf.id, "hashing");
-    const hash = await sha256Hex(uf.file);
-    results.set(uf.id, hash);
-  }
-  return results;
+// Shared across both panels so an extension never receives overlapping prompts.
+const signSerially = createLimiter(1);
+
+/** Reuse a batch token, refreshing only when queued work outlives its lifetime. */
+export function batchAuthorization(
+  signer: NostrProvider,
+  hashes: string[],
+  verb: string,
+  content: string,
+  signal?: AbortSignal,
+): () => Promise<string> {
+  let header: string | undefined;
+  let refreshAt = 0;
+  let signing: Promise<string> | undefined;
+  let refused = false;
+  return () => {
+    signal?.throwIfAborted();
+    if (refused) {
+      return Promise.reject(
+        new DOMException("Signature refused", "AbortError"),
+      );
+    }
+    if (header && Date.now() < refreshAt) return Promise.resolve(header);
+    if (!signing) {
+      signing = signSerially(async () => {
+        const started = Date.now();
+        signal?.throwIfAborted();
+        const { promise: aborted, reject } = Promise.withResolvers<never>();
+        const cancel = () => reject(signal?.reason);
+        signal?.addEventListener("abort", cancel, { once: true });
+        try {
+          header = await Promise.race([
+            aborted,
+            signBatch(signer, [...new Set(hashes)], verb, content),
+          ]);
+        } catch (error) {
+          // A declined refresh must not prompt again for every queued file.
+          refused = true;
+          throw error;
+        } finally {
+          signal?.removeEventListener("abort", cancel);
+        }
+        refreshAt = started + 240_000;
+        return header;
+      }).finally(() => signing = undefined);
+    }
+    return signing;
+  };
 }
 
 /** Build a BUD-11 kind 24242 auth event covering a batch of hashes. */
 export async function signBatch(
-  nostr: NostrProvider,
+  signer: NostrProvider,
   hashes: string[],
   authVerb: string,
   content: string,
 ): Promise<string> {
   const expiration = Math.floor(Date.now() / 1000) + 300;
-  const authEvent = await nostr.signEvent({
+  const authEvent = await signer.signEvent({
     kind: 24242,
     content,
     created_at: Math.floor(Date.now() / 1000),

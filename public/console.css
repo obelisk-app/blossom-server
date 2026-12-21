@@ -1,0 +1,167 @@
+/* Shared by the Nostr operator and standalone management consoles. */
+@font-face {
+  font-family: Inter;
+  src: url('/inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+.lc-console {
+  --lime: #b4f953;
+  --edge: #262626;
+  --muted: #a3a3a3;
+  color-scheme: dark;
+  color: #fafafa;
+  background: #0a0a0a;
+  font-family: Inter, system-ui, sans-serif;
+  height: 100dvh;
+  overflow: hidden;
+}
+.lc-rail,
+.lc-workspace {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  height: 100dvh;
+}
+.lc-rail {
+  background: #171717;
+  width: min(288px, 88vw);
+  border-right: 1px solid var(--edge);
+}
+.lc-brand,
+.admin-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--edge);
+  flex-shrink: 0;
+}
+.lc-brand {
+  font-size: 18px;
+  letter-spacing: -.5px;
+  font-weight: 800;
+  gap: 4px;
+}
+.lc-brand em {
+  color: var(--lime);
+  font-style: normal;
+}
+.lc-product {
+  width: 32px;
+  height: 32px;
+  background: var(--lime);
+  mask: url('/blossom.svg') center 88.889% / 100% 1000%;
+}
+.admin-header-bar {
+  background: #0e0e0e;
+  justify-content: space-between;
+}
+.lc-console .admin-header-bar h1,
+#operator .admin-header-bar h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+.admin-header-bar p,
+#operator .admin-header-bar p {
+  color: var(--muted);
+  margin-top: 4px;
+  font: 13px/19px Inter,system-ui,sans-serif;
+  max-width: 72ch;
+}
+.lc-grid-bg {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background-image: linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08
+    1px,transparent 1px);
+  background-size: 60px 60px;
+  padding: 24px;
+}
+.lc-links {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  gap: 8px;
+  padding: 12px;
+}
+.lc-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 12px;
+  font: 600 14px/20px Inter,system-ui,sans-serif;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #fafafa;
+}
+.lc-nav-item:hover {
+  background: #ffffff08;
+}
+.lc-nav-item small {
+  display: block;
+  margin-top: 2px;
+  font: 400 12px/18px Inter,system-ui,sans-serif;
+  color: var(--muted);
+}
+.lc-nav-item[aria-current] {
+  background: #b4f95317;
+  border-color: #b4f95342;
+  color: var(--lime);
+}
+.lc-nav-item[aria-current] small {
+  color: #b4f953c7;
+}
+.lc-nav-item :is(svg,i) {
+  width: 20px;
+  height: 20px;
+  opacity: .8;
+}
+.lc-rail-bottom {
+  border-top: 1px solid var(--edge);
+  padding: 12px;
+}
+.lc-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: #121212;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font: 600 14px/20px Inter,system-ui,sans-serif;
+}
+.lc-identity small {
+  display: block;
+  color: var(--muted);
+  font: 11px/16px monospace;
+}
+.lc-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg,var(--lime),#77be34);
+  color: #0a0a0a;
+  font-weight: 800;
+}
+@media (max-width:767px) {
+  .lc-brand,
+  .admin-header-bar {
+    min-height: 84px;
+    padding: 12px 16px;
+  }
+  .lc-grid-bg {
+    padding: 16px;
+  }
+}

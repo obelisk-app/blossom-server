@@ -1,4 +1,6 @@
 const en = {
+  queued: "Queued",
+  overall: "Overall progress",
   cancel: "Cancel transfer",
   open: "Open Obelisk",
   intro: "Upload files or mirror them from another Blossom server.",
@@ -73,6 +75,8 @@ const en = {
 };
 export type Copy = typeof en;
 const es: Copy = {
+  queued: "En espera",
+  overall: "Progreso total",
   cancel: "Cancelar transferencia",
   open: "Abrir Obelisk",
   intro: "Subí archivos o copiá los de otro servidor Blossom.",
@@ -145,6 +149,8 @@ const es: Copy = {
   mode: "Método de transferencia",
 };
 const pt: Copy = {
+  queued: "Na fila",
+  overall: "Progresso total",
   cancel: "Cancelar transferência",
   open: "Abrir Obelisk",
   intro: "Envie arquivos ou copie de outro servidor Blossom.",

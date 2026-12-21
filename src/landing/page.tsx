@@ -1,5 +1,6 @@
 import type { FC } from "@hono/hono/jsx";
 import type { Config } from "../config/schema.ts";
+import type { StorageRule } from "../policy/rule-schema.ts";
 import type { IDbHandle } from "../db/handle.ts";
 import { type Language, languages } from "./locale.ts";
 import { messages } from "./messages.ts";
@@ -9,13 +10,14 @@ import { UploadIsland } from "./upload-island.tsx";
 interface Props {
   db: IDbHandle;
   config: Config;
+  rules: StorageRule[];
   lang: Language;
   available: boolean;
 }
 export const LandingPage: FC<Props> = async (
-  { db, config, lang, available },
+  { db, config, lang, available, rules },
 ) => {
-  const stats = await db.getStats();
+  const stats = config.landing.showStats ? await db.getStats() : null;
   const t = messages[lang];
   const title = config.landing.title;
   const home = `https://obelisk.ar${lang === "en" ? "" : "/" + lang}`;
@@ -83,7 +85,12 @@ export const LandingPage: FC<Props> = async (
           </section>
           <div class="workspace">
             <UploadIsland config={config} available={available} t={t} />
-            <ServerInfo config={config} lang={lang} stats={stats} />
+            <ServerInfo
+              config={config}
+              rules={rules}
+              lang={lang}
+              stats={stats}
+            />
           </div>
         </main>
         <footer class="wrap">

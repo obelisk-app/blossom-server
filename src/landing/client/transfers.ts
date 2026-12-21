@@ -6,7 +6,12 @@ import {
   preflightUpload,
   xhrUpload,
 } from "./api.ts";
-import { getNostrProvider, MAX_X_TAGS_PER_EVENT, signBatch } from "./auth.ts";
+import {
+  batchAuthorization,
+  getNostrProvider,
+  MAX_X_TAGS_PER_EVENT,
+} from "./auth.ts";
+import { authorizationBatches, createLimiter } from "./scheduler.ts";
 import { createClientId, parseBlossomRef, sha256Hex } from "./helpers.ts";
 import type { MirrorItem, NostrProvider, UploadFile } from "./types.ts";
 
@@ -16,6 +21,7 @@ export interface Settings {
   upload: boolean;
   mirror: boolean;
   media: boolean;
+  optimizeByDefault: boolean;
   limit: number;
   mediaLimit: number;
   auth: boolean;
@@ -49,25 +55,6 @@ export function review(input: string): MirrorItem[] | null {
   }
   return items.length ? items : null;
 }
-export function batches(jobs: Job[]) {
-  const groups: Job[][] = [];
-  let hashes = new Set<string>();
-  let group: Job[] = [];
-  for (const job of jobs) {
-    if (
-      new Set([...hashes, ...job.hashes]).size > MAX_X_TAGS_PER_EVENT ||
-      group.length >= MAX_X_TAGS_PER_EVENT
-    ) {
-      groups.push(group);
-      group = [];
-      hashes = new Set();
-    }
-    group.push(job);
-    job.hashes.forEach((h) => hashes.add(h));
-  }
-  if (group.length) groups.push(group);
-  return groups;
-}
 export function requiresAuth(item: Item, s: Settings) {
   return "file" in item ? (item.optimize ? s.mediaAuth : s.auth) : s.mirrorAuth;
 }
@@ -80,6 +67,7 @@ export async function run(
   signal: AbortSignal,
 ) {
   const jobs: Job[] = [];
+  const schedule = createLimiter(parallel);
   let provider: NostrProvider | undefined;
   for (const item of items) {
     if (!("file" in item)) {
@@ -108,8 +96,15 @@ export async function run(
     const selected = jobs.filter(({ item }) =>
       ("file" in item ? item.optimize ? "media" : "upload" : "mirror") === mode
     );
-    for (const batch of batches(selected)) {
-      let auth: string | undefined;
+    for (
+      const batch of authorizationBatches(
+        selected,
+        (job) => job.hashes,
+        MAX_X_TAGS_PER_EVENT,
+      )
+    ) {
+      let authorize: (() => Promise<string>) | undefined;
+      let refused = false;
       if (requiresAuth(batch[0].item, settings)) {
         for (const { item } of batch) item.status = "signing";
         paint();
@@ -117,24 +112,26 @@ export async function run(
           signal.throwIfAborted();
           provider ??= await getNostrProvider(signal);
           signal.throwIfAborted();
-          const cancelled = new Promise<never>((_, reject) =>
-            signal.addEventListener("abort", () => reject(signal.reason), {
-              once: true,
-            })
+          const getHeader = batchAuthorization(
+            provider,
+            [...new Set(batch.flatMap((j) => j.hashes))],
+            mode === "media" ? "media" : "upload",
+            mode === "media"
+              ? "Optimize media"
+              : mode === "mirror"
+              ? "Mirror blobs"
+              : "Upload files",
+            signal,
           );
-          auth = await Promise.race([
-            cancelled,
-            signBatch(
-              provider,
-              [...new Set(batch.flatMap((j) => j.hashes))],
-              mode === "media" ? "media" : "upload",
-              mode === "media"
-                ? "Optimize media"
-                : mode === "mirror"
-                ? "Mirror blobs"
-                : "Upload files",
-            ),
-          ]);
+          await getHeader();
+          authorize = async () => {
+            try {
+              return await getHeader();
+            } catch (err) {
+              refused = true;
+              throw err;
+            }
+          };
           signal.throwIfAborted();
         } catch {
           for (const { item } of jobs) {
@@ -147,25 +144,43 @@ export async function run(
           return;
         }
       }
-      for (let i = 0; i < batch.length; i += parallel) {
-        await Promise.all(
-          batch.slice(i, i + parallel).map((job) =>
-            transfer(job, auth, t, paint)
-          ),
-        );
+      for (const { item } of batch) item.status = "queued";
+      paint();
+      await Promise.all(
+        batch.map((job) => schedule(() => transfer(job, authorize, t, paint))),
+      );
+      if (refused) {
+        for (const { item } of jobs) {
+          if (item.status === "hashing") item.status = "pending";
+        }
+        paint();
+        return;
       }
     }
   }
 }
 async function transfer(
   { item, hashes }: Job,
-  auth: string | undefined,
+  authorize: (() => Promise<string>) | undefined,
   t: Copy,
   paint: () => void,
 ) {
   for (let attempt = 0;; attempt++) {
     try {
       let result;
+      let auth: string | undefined;
+      if (authorize) {
+        item.status = "signing";
+        paint();
+        try {
+          auth = await authorize();
+        } catch {
+          item.status = "error";
+          item.error = t.rejected;
+          paint();
+          return;
+        }
+      }
       if ("file" in item) {
         item.status = "checking";
         paint();

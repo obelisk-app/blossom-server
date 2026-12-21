@@ -95,6 +95,8 @@ async function post(
   return res.json();
 }
 function gate(message = "") {
+  main.classList.remove("lc-console");
+  document.querySelector("body > header").hidden = false;
   clearTimeout(timer);
   session = "";
   notice.textContent = message;
@@ -164,7 +166,6 @@ const signOut = () =>
       gate();
     }
   });
-const heading = (text) => el("div", "actions", el("h1", "", text), signOut());
 const card = (name, icon, description) =>
   el(
     "section",
@@ -174,6 +175,47 @@ const card = (name, icon, description) =>
   );
 function panel(state) {
   const { policy, stats, tiers } = state;
+  document.querySelector("body > header").hidden = true;
+  main.classList.add("lc-console");
+  const brand = el(
+    "a",
+    "lc-brand",
+    el("i", "lc-product"),
+    "Obelisk",
+    el("em", "", "Blossom"),
+  );
+  brand.href = `/?lang=${lang}`;
+  const identity = el(
+    "a",
+    "",
+    el("span", "lc-avatar", "OP"),
+    el(
+      "span",
+      "",
+      t("Operator", "Operador", "Operador"),
+      el("small", "", state.npub.slice(0, 12) + "…" + state.npub.slice(-6)),
+    ),
+  );
+  identity.href = `https://obelisk.ar/p/${state.npub}`;
+  identity.target = "_blank";
+  identity.rel = "noreferrer";
+  const links = el("nav", "lc-links");
+  links.setAttribute("aria-label", title);
+  const profile = el("div", "lc-identity", identity, signOut());
+  const rail = el(
+    "aside",
+    "lc-rail",
+    brand,
+    links,
+    el("div", "lc-rail-bottom", profile),
+  );
+  const banner = el("div", "admin-header-bar");
+  const content = el("div", "lc-grid-bg");
+  const controls = el("div", "actions save-bar");
+  main.replaceChildren(
+    rail,
+    el("div", "lc-workspace", banner, content, controls),
+  );
   const fields = {};
   function field(name, value, min, max) {
     const input = el(Array.isArray(value) ? "textarea" : "input", "");
@@ -276,18 +318,53 @@ function panel(state) {
         ),
     ),
   );
-  const sections = el(
-    "div",
-    "panel-grid",
-    wot,
-    el("div", "stack", prune, info),
-  );
-  const form = el("form", "", sections);
+  const sections = [
+    [
+      t("Overview", "Resumen", "Visão geral"),
+      t("Storage and graph", "Almacenamiento y red", "Armazenamento e rede"),
+      t(
+        "Check stored files and the latest trust graph.",
+        "Consultá los archivos y la última actualización de la red.",
+        "Confira os arquivos e a atualização da rede.",
+      ),
+      "activity",
+      el("div", "stack", metrics, info),
+    ],
+    [
+      t("Access", "Acceso", "Acesso"),
+      t("Accounts and hops", "Cuentas y saltos", "Contas e saltos"),
+      t(
+        "Choose who can upload and mirror files.",
+        "Elegí quién puede subir y copiar archivos.",
+        "Escolha quem pode enviar e espelhar arquivos.",
+      ),
+      "lock",
+      wot,
+    ],
+    [
+      t("Retention", "Retención", "Retenção"),
+      t("Tiers and schedule", "Niveles y frecuencia", "Níveis e frequência"),
+      t(
+        "Set how long each tier keeps its files.",
+        "Definí cuánto tiempo se guardan los archivos de cada nivel.",
+        "Defina por quanto tempo cada nível mantém os arquivos.",
+      ),
+      "settings",
+      prune,
+    ],
+  ];
+  let active = 0;
+  const form = el("form", "", ...sections.map((s) => s[4]));
   form.onsubmit = (e) => e.preventDefault();
   const review = button(
     t("Preview & review", "Vista previa y revisión", "Prévia e revisão"),
     async () => {
-      if (!form.reportValidity()) return;
+      const invalidField = form.querySelector(":invalid");
+      if (invalidField) {
+        showForm(sections.findIndex((s) => s[4].contains(invalidField)));
+        form.reportValidity();
+        return;
+      }
       const list = (k) => fields[k].value.split(/[,\s]+/).filter(Boolean);
       const retention = {
         enabled: fields.enabled.checked,
@@ -362,9 +439,9 @@ function panel(state) {
           "p",
           "",
           t(
-            "Current tiers, proposed retention. Up to 50 hashes shown. Saving changes future automatic deletions. No files are removed now.",
-            "Niveles actuales y retención propuesta. Se muestran hasta 50 hashes. Guardar modifica las eliminaciones automáticas futuras. Ahora no se borra nada.",
-            "Níveis atuais e retenção proposta. Até 50 hashes. Salvar altera as exclusões automáticas futuras. Nenhum arquivo será excluído agora.",
+            "First batch only, using current tiers and proposed retention. Up to 50 hashes shown. Saving affects future deletions. No files are removed now.",
+            "Solo el primer lote, con los niveles actuales y la retención propuesta. Se muestran hasta 50 hashes. Guardar afecta las eliminaciones futuras. Ahora no se borra nada.",
+            "Apenas o primeiro lote, com níveis atuais e retenção proposta. Até 50 hashes. Salvar altera as exclusões futuras. Nenhum arquivo será excluído agora.",
           ),
         ),
       );
@@ -374,7 +451,7 @@ function panel(state) {
       const actions = el(
         "div",
         "actions",
-        button(t("Back", "Volver", "Voltar"), showForm),
+        button(t("Back", "Volver", "Voltar"), () => showForm()),
       );
       if (changes.length) {
         actions.append(
@@ -394,19 +471,46 @@ function panel(state) {
           ),
         );
       }
-      main.replaceChildren(heading(reviewText), body, actions, notice);
-      globalThis.scrollTo(0, 0);
+      render(
+        reviewText,
+        t(
+          "Check the proposed policy before saving.",
+          "Revisá la política antes de guardar.",
+          "Confira a política antes de salvar.",
+        ),
+        body,
+        actions,
+      );
     },
     "button primary",
   );
-  function showForm() {
-    main.replaceChildren(
-      heading(title),
-      metrics,
-      form,
-      el("div", "actions", notice, review),
+  function render(label, blurb, view, actions) {
+    banner.replaceChildren(
+      el("div", "", el("h1", "", label), el("p", "", blurb)),
     );
+    content.replaceChildren(view);
+    content.scrollTop = 0;
+    controls.replaceChildren(notice, actions);
+    [...links.children].forEach((link, i) => {
+      if (view === form && i === active) {
+        link.setAttribute("aria-current", "page");
+      } else link.removeAttribute("aria-current");
+    });
   }
+  function showForm(index = active) {
+    active = index;
+    sections.forEach((s, i) => s[4].hidden = i !== active);
+    const [label, , blurb] = sections[active];
+    render(label, blurb, form, review);
+  }
+  sections.forEach(([label, description, , icon], i) => {
+    const link = button("", () => showForm(i), "lc-nav-item");
+    link.append(
+      el("i", `icon ${icon}`),
+      el("span", "", label, el("small", "", description)),
+    );
+    links.append(link);
+  });
   showForm();
 }
 globalThis.addEventListener("pagehide", () => gate());

@@ -32,15 +32,26 @@
 
       # Exactly what the package build needs, listed explicitly so unrelated
       # files — planning notes, tests, .env files, `nix build` result symlinks,
-      # the built public/client.js — can never change the derivation.
+      # generated public assets — can never change the derivation.
       src = nixpkgs.lib.fileset.toSource {
         root = ./.;
         fileset = nixpkgs.lib.fileset.unions [
           ./main.ts
           ./deno.json
           ./deno.lock
-          ./src
+          ./tailwind.config.js
+          (nixpkgs.lib.fileset.fromSource (nixpkgs.lib.cleanSourceWith {
+            src = ./src;
+            filter = path: _type: builtins.baseNameOf path != "node_modules";
+          }))
           ./public/favicon.ico
+          ./public/blossom.css
+          ./public/blossom.svg
+          ./public/console.css
+          ./public/inter-LICENSE.txt
+          ./public/inter-latin.woff2
+          ./public/operator.css
+          ./public/operator.js
         ];
       };
     in

@@ -73,7 +73,7 @@ export function clearPubkeysFileCache(): void {
 
 /** Does this rule restrict uploads to a set of pubkeys (inline or from a file)? */
 export function ruleIsPubkeyScoped(rule: StorageRule): boolean {
-  return (rule.pubkeys?.length ?? 0) > 0 || !!rule.pubkeysFile;
+  return (rule.pubkeys?.length ?? 0) > 0 || !!rule.pubkeysFile || !!rule.nip05Domains?.length;
 }
 
 /** Is `pubkey` in the rule's inline `pubkeys` or its `pubkeysFile`? */

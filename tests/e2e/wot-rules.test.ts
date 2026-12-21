@@ -46,16 +46,18 @@ function auth(sk: Uint8Array, hash: string): string {
 async function upload(app: Hono<{ Variables: BlossomVariables }>, sk: Uint8Array, text: string, type = "text/html") {
   const data = new TextEncoder().encode(text);
   const hash = await sha256Hex(data);
-  const res = await app.fetch(new Request("http://localhost/upload", {
-    method: "PUT",
-    headers: {
-      "Content-Length": String(data.byteLength),
-      "Content-Type": type,
-      "X-SHA-256": hash,
-      Authorization: auth(sk, hash),
-    },
-    body: data,
-  }));
+  const res = await app.fetch(
+    new Request("http://localhost/upload", {
+      method: "PUT",
+      headers: {
+        "Content-Length": String(data.byteLength),
+        "Content-Type": type,
+        "X-SHA-256": hash,
+        Authorization: auth(sk, hash),
+      },
+      body: data,
+    }),
+  );
   await res.body?.cancel();
   return { status: res.status, hash };
 }
@@ -79,19 +81,28 @@ Deno.test({
     await storage.setup();
     const pool = initPool(1, 4, 500, db, { path: dbPath });
 
-    gated = await buildApp(db, storage, ConfigSchema.parse({
-      publicDomain: "localhost",
-      upload: { enabled: true, requireAuth: true, requirePubkeyInRule: true },
-      storage: {
-        sandboxBlobs: true,
-        rules: [{ type: "*", expiration: "1 year", pubkeysFile: listPath }],
-      },
-    }));
-    plain = await buildApp(db, storage, ConfigSchema.parse({
-      publicDomain: "localhost",
-      upload: { enabled: true, requireAuth: true },
-      storage: { rules: [{ type: "*", expiration: "1 year" }] },
-    }));
+    gated = await buildApp(
+      db,
+      storage,
+      ConfigSchema.parse({
+        publicDomain: "localhost",
+        upload: { enabled: true, requireAuth: true, requirePubkeyInRule: true },
+        mirror: { enabled: true, requireAuth: true },
+        storage: {
+          sandboxBlobs: true,
+          rules: [{ type: "*", expiration: "1 year", pubkeysFile: listPath }],
+        },
+      }),
+    );
+    plain = await buildApp(
+      db,
+      storage,
+      ConfigSchema.parse({
+        publicDomain: "localhost",
+        upload: { enabled: true, requireAuth: true },
+        storage: { rules: [{ type: "*", expiration: "1 year" }] },
+      }),
+    );
 
     cleanup = async () => {
       pool.shutdown();
@@ -107,6 +118,39 @@ Deno.test({
   async fn() {
     assertEquals((await upload(gated, insider, "<p>in</p>")).status, 201);
     assertEquals((await upload(gated, outsider, "<p>out</p>")).status, 401);
+  },
+  ...testOpts,
+});
+
+Deno.test({
+  name: "WoT mirror checks membership before fetch and stores only the reviewed hash",
+  async fn() {
+    const data = new TextEncoder().encode("isolated mirror fixture");
+    const hash = await sha256Hex(data);
+    const original = globalThis.fetch;
+    let hits = 0;
+    globalThis.fetch = () => {
+      hits++;
+      return Promise.resolve(new Response(data, { headers: { "Content-Type": "text/plain" } }));
+    };
+    const mirror = (key: Uint8Array, expected: string) =>
+      gated.request("/mirror", {
+        method: "PUT",
+        headers: { Authorization: auth(key, expected), "Content-Type": "application/json" },
+        body: JSON.stringify({ url: `https://1.1.1.1/${expected}` }),
+      });
+    try {
+      assertEquals((await mirror(outsider, hash)).status, 401);
+      assertEquals(hits, 0);
+      assertEquals((await mirror(insider, "0".repeat(64))).status, 403);
+      assertEquals((await gated.request(`/${hash}`, { method: "HEAD" })).status, 404);
+      const accepted = await mirror(insider, hash);
+      assertEquals(accepted.status, 200);
+      assertEquals((await accepted.json()).sha256, hash);
+      assertEquals(new Uint8Array(await (await gated.request(`/${hash}`)).arrayBuffer()), data);
+    } finally {
+      globalThis.fetch = original;
+    }
   },
   ...testOpts,
 });
@@ -133,6 +177,10 @@ Deno.test({
     assertEquals(sandboxed.status, 200);
     assertEquals(sandboxed.headers.get("content-security-policy"), "default-src 'none'; sandbox");
     assertEquals(sandboxed.headers.get("x-content-type-options"), "nosniff");
+    const cached = await gated.fetch(new Request(`http://localhost/${hash}`, { headers: { "If-None-Match": sandboxed.headers.get("etag")! } }));
+    assertEquals(cached.status, 304);
+    assertEquals(cached.headers.get("content-security-policy"), "default-src 'none'; sandbox");
+    assertEquals(cached.headers.get("x-content-type-options"), "nosniff");
 
     const open = await plain.fetch(new Request(`http://localhost/${hash}`));
     await open.body?.cancel();

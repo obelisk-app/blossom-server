@@ -53,7 +53,6 @@
   letter-spacing: .14em;
 }
 .metrics,
-.panel-grid,
 .pair,
 .stack {
   display: grid;
@@ -62,7 +61,7 @@
   align-items: start;
 }
 .stack {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0,1fr);
 }
 .metrics {
   grid-template-columns: repeat(4,minmax(0,1fr));
@@ -70,7 +69,7 @@
 #operator .metrics .lc-card {
   padding: 18px;
   gap: 3px;
-  background: #171b12;
+  background: #171717;
 }
 .metrics strong {
   font-size: clamp(18px,2vw,26px);
@@ -131,9 +130,6 @@
   color: #ffcc95;
 }
 @media (max-width:700px) {
-  .panel-grid {
-    grid-template-columns: minmax(0,1fr);
-  }
   .metrics {
     grid-template-columns: repeat(2,minmax(0,1fr));
   }
@@ -154,5 +150,126 @@
   }
   nav .button {
     padding: 0 10px;
+  }
+}
+#operator.lc-console {
+  grid-template-columns: 288px minmax(0,1fr);
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
+#operator [hidden] {
+  display: none;
+}
+#operator .lc-identity {
+  justify-content: space-between;
+}
+#operator .lc-identity .button {
+  font-size: 12px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+#operator .lc-identity a,
+#operator .lc-identity a span:last-child {
+  min-width: 0;
+}
+#operator .lc-avatar {
+  flex: none;
+}
+#operator .lc-identity small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#operator .lc-grid-bg > * {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+#operator .save-bar {
+  flex: none;
+  padding: 14px 24px;
+  border-top: 1px solid var(--edge);
+  background: #171717;
+  justify-content: flex-end;
+}
+#operator .notice {
+  margin-right: auto;
+}
+#operator .lc-links {
+  height: auto;
+}
+@media (max-width: 960px) {
+  #operator.lc-console {
+    display: block;
+    height: auto;
+    overflow: visible;
+    min-height: 100dvh;
+  }
+  #operator .lc-workspace {
+    height: auto;
+  }
+  #operator .lc-rail {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    height: auto;
+    width: 100%;
+    border-right: 0;
+  }
+  #operator .lc-links {
+    grid-column: 1/-1;
+    grid-row: 2;
+    flex-direction: row;
+    padding: 4px 12px;
+    gap: 4px;
+  }
+  #operator .lc-nav-item {
+    flex: none;
+    padding: 8px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  #operator .lc-nav-item small,
+  #operator .lc-identity a span:last-child {
+    display: none;
+  }
+  #operator .lc-brand {
+    min-height: 56px;
+    font-size: 16px;
+    padding: 0 8px;
+    border: 0;
+  }
+  #operator .lc-rail-bottom {
+    border: 0;
+    padding: 6px;
+  }
+  #operator .lc-identity {
+    padding: 0;
+    background: none;
+    border: 0;
+    gap: 6px;
+  }
+  #operator .lc-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+  #operator .save-bar {
+    padding: 12px 16px;
+  }
+  #operator .save-bar .actions {
+    flex: 1;
+  }
+  #operator .admin-header-bar {
+    min-height: 84px;
+  }
+}
+@media (max-width: 365px) {
+  #operator .lc-nav-item i {
+    display: none;
+  }
+  #operator .lc-brand {
+    font-size: 14px;
+    gap: 2px;
   }
 }

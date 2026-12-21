@@ -20,7 +20,7 @@ export function App(
   const [mirrors, setMirrors] = useState<MirrorItem[]>([]);
   const [input, setInput] = useState("");
   const [drag, setDrag] = useState(false);
-  const [opt, setOpt] = useState(false);
+  const [opt, setOpt] = useState(s.media && s.optimizeByDefault);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [parallel, setParallel] = useState(3);
@@ -31,6 +31,14 @@ export function App(
   const queue: Item[] = upload ? files : mirrors;
   const pending = queue.filter((i) => i.status === "pending");
   const completed = queue.flatMap((i) => i.result ? [i.result.url] : []);
+  const total = files.reduce((n, i) => n + i.file.size, 0);
+  const sent = files.reduce(
+    (n, i) =>
+      n +
+      i.file.size *
+        (i.result ? 1 : i.status === "uploading" ? i.progress / 100 : 0),
+    0,
+  );
   function filter(keep: (i: Item) => boolean) {
     if (upload) setFiles(files.filter(keep));
     else setMirrors(mirrors.filter(keep));
@@ -94,6 +102,7 @@ export function App(
           <button
             type="button"
             key={k}
+            disabled={busy}
             aria-pressed={k === tab ? "true" : "false"}
             onClick={() => {
               setTab(k);
@@ -215,6 +224,16 @@ export function App(
         )}
       {queue.length > 0 && (
         <div class="queue">
+          {upload && files.length > 1 && total > 0 &&
+            (busy || completed.length > 0) && (
+            <div class="overall">
+              <label for="total-progress">
+                {t.overall} · {bytes(Math.floor(sent), lang)} /{" "}
+                {bytes(total, lang)}
+              </label>
+              <progress id="total-progress" max={total} value={sent} />
+            </div>
+          )}
           {queue.map((item) => (
             <div key={item.id} class="entry">
               <div>

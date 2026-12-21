@@ -13,6 +13,7 @@ if (root) {
         upload: d.upload === "true",
         mirror: d.mirrorEnabled === "true",
         media: d.mediaEnabled === "true",
+        optimizeByDefault: d.optimizeByDefault === "true",
         auth: d.requireAuth === "true",
         mediaAuth: d.mediaRequireAuth === "true",
         mirrorAuth: d.mirrorRequireAuth === "true",

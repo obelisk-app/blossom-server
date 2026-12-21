@@ -11,6 +11,7 @@ import { hasBlob, insertBlob } from "../../src/db/blobs.ts";
 import { LocalStorage } from "../../src/storage/local.ts";
 import { buildApp } from "../../src/server.ts";
 import { policyStore, pruneOptions } from "../../src/admin/policy.ts";
+import { createServerRuntime, stopServerRuntime } from "../../src/runtime.ts";
 
 Deno.test("Operator: scoped NIP-98, one-time review, conflict checks, persistent policy and read-only preview", async () => {
   const stateDir = await Deno.makeTempDir();
@@ -77,6 +78,20 @@ Deno.test("Operator: scoped NIP-98, one-time review, conflict checks, persistent
     const html = await page.text();
     assertEquals(html.includes(publicKey), false);
     assertStringIncludes(html, "/operator.js");
+    for (
+      const url of [
+        "/admin/api/summary",
+        "/admin/assets/client.js",
+        "/admin/users",
+      ]
+    ) {
+      assertEquals(
+        (await app.request(url, {
+          headers: { Authorization: `Basic ${btoa("admin:fixture")}` },
+        })).status,
+        404,
+      );
+    }
     assertEquals((await post("apply")).status, 401);
     assertEquals(
       (await post("challenge", {}, "", "https://elsewhere.example")).status,
@@ -162,6 +177,83 @@ Deno.test("Operator: scoped NIP-98, one-time review, conflict checks, persistent
         await Deno.readTextFile(stateDir + "/operator-backups/" + f.name),
         raw,
       );
+    }
+  } finally {
+    db.close();
+    await Deno.remove(stateDir, { recursive: true });
+  }
+});
+
+Deno.test("Operator scheduler reloads 1000/90 retention, protects shared ownership and suspends on missing state", async () => {
+  const stateDir = await Deno.makeTempDir();
+  const db = await initDb({ url: ":memory:", path: ":memory:" });
+  const first = "a".repeat(64), second = "b".repeat(64);
+  const rules = [1, 2].map((i) => ({
+    type: "*",
+    expiration: "30 days",
+    pubkeysFile: `${stateDir}/wot/tier${i}.txt`,
+  }));
+  const config = ConfigSchema.parse({
+    publicDomain: "operator.test",
+    operator: { stateDir, publicKey: getPublicKey(generateSecretKey()) },
+    storage: { sandboxBlobs: true, rules },
+    prune: { intervalMs: 600000 },
+  });
+  const path = stateDir + "/config.json";
+  const save = (enabled: boolean, tier1 = 1000) =>
+    Deno.writeTextFile(
+      path,
+      JSON.stringify({
+        referenceAccounts: [first],
+        manualAllow: [],
+        blocked: [],
+        maxHops: 2,
+        retention: { enabled, tier1, tier2: 90, ownerless: false, minutes: 15 },
+      }),
+    );
+  const storage = new LocalStorage(stateDir + "/files");
+  try {
+    await storage.setup();
+    await Deno.mkdir(stateDir + "/wot");
+    await Deno.writeTextFile(rules[0].pubkeysFile, first);
+    await Deno.writeTextFile(rules[1].pubkeysFile, second);
+    await save(true);
+    const blob = (n: number, age: number) => ({
+      sha256: String(n).repeat(64),
+      size: 1,
+      type: "text/plain",
+      nip94: null,
+      uploaded: Math.floor(Date.now() / 1000) - age * 86400,
+    });
+    await insertBlob(db, blob(1, 500), first);
+    await insertBlob(db, blob(1, 500), second);
+    await insertBlob(db, blob(2, 91), second);
+    await insertBlob(db, blob(3, 89), second);
+    await insertBlob(db, blob(4, 1001), first);
+    const runtime = await createServerRuntime(db, storage, config);
+    try {
+      const { prune } = runtime;
+      assertEquals(prune.status().intervalMs, 900000);
+      assertEquals((await prune.dryRun()).map((c) => c.sha256).sort(), [
+        blob(2, 91).sha256,
+        blob(4, 1001).sha256,
+      ]);
+      await save(false);
+      assertEquals((await prune.trigger())?.deleted, 0);
+      await Deno.writeTextFile(path, "invalid");
+      assertEquals((await prune.trigger())?.errors, 1);
+      await save(true);
+      await Deno.remove(rules[0].pubkeysFile);
+      assertEquals((await prune.trigger())?.errors, 1);
+      await Deno.writeTextFile(rules[0].pubkeysFile, first);
+      assertEquals((await prune.trigger())?.deleted, 2);
+      assertEquals(await hasBlob(db, blob(1, 500).sha256), true);
+      assertEquals(await hasBlob(db, blob(3, 89).sha256), true);
+      await save(true, 400);
+      assertEquals((await prune.trigger())?.deleted, 1);
+      assertEquals(await hasBlob(db, blob(1, 500).sha256), false);
+    } finally {
+      await stopServerRuntime(runtime);
     }
   } finally {
     db.close();

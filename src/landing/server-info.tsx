@@ -1,15 +1,20 @@
 import type { FC } from "@hono/hono/jsx";
-import type { Config } from "../config/schema.ts";
+import type { Config, StorageRule } from "../config/schema.ts";
 import type { BlobStats } from "../db/blobs.ts";
 import { bytes, type Language } from "./locale.ts";
 import { messages } from "./messages.ts";
 
 export const ServerInfo: FC<
-  { config: Config; stats: BlobStats; lang: Language }
-> = ({ config, stats, lang }) => {
-  const { upload, storage, media } = config;
+  {
+    config: Config;
+    rules: StorageRule[];
+    stats: BlobStats | null;
+    lang: Language;
+  }
+> = ({ config, rules, stats, lang }) => {
+  const { upload, media } = config;
   const t = messages[lang];
-  const types = [...new Set(storage.rules.map((r) => r.type))];
+  const types = [...new Set(rules.map((r) => r.type))];
   const info = [
     [t.limit, bytes(upload.maxSize, lang)],
     [t.auth, upload.requireAuth ? t.required : t.optional],
@@ -33,26 +38,28 @@ export const ServerInfo: FC<
   }
   return (
     <aside id="server-info" class="lc-card">
-      <section>
-        <h2>
-          <i class="icon activity" />
-          {t.stats}
-        </h2>
-        <dl>
-          <div>
-            <dt>{t.files}</dt>
-            <dd>{stats.blobCount.toLocaleString(lang)}</dd>
-          </div>
-          <div>
-            <dt>{t.storage}</dt>
-            <dd>{bytes(stats.totalSize, lang)}</dd>
-          </div>
-          <div>
-            <dt>{t.today}</dt>
-            <dd>{stats.dailyUploads.toLocaleString(lang)}</dd>
-          </div>
-        </dl>
-      </section>
+      {stats && (
+        <section>
+          <h2>
+            <i class="icon activity" />
+            {t.stats}
+          </h2>
+          <dl>
+            <div>
+              <dt>{t.files}</dt>
+              <dd>{stats.blobCount.toLocaleString(lang)}</dd>
+            </div>
+            <div>
+              <dt>{t.storage}</dt>
+              <dd>{bytes(stats.totalSize, lang)}</dd>
+            </div>
+            <div>
+              <dt>{t.today}</dt>
+              <dd>{stats.dailyUploads.toLocaleString(lang)}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
       <section>
         <h2>
           <i class="icon settings" />

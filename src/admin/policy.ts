@@ -42,7 +42,8 @@ export function policyStore(config: Config) {
     !config.storage.sandboxBlobs || config.dashboard.enabled ||
     rules.length !== 2 ||
     rules.some((r, i) =>
-      r.type !== "*" || r.pubkeys?.length ||
+      r.type !== "*" || r.pubkeys?.length || r.nip05Domains?.length ||
+      r.enabled === false || r.basis === "uploaded" ||
       r.pubkeysFile !== join(dir, "wot", `tier${i + 1}.txt`)
     )
   ) {

@@ -135,11 +135,15 @@ export function formatBytes(bytes: number): string {
 }
 
 export function isMediaFile(file: File): boolean {
-  return file.type.startsWith("image/") || file.type.startsWith("video/");
+  // Match the image formats accepted by optimizeMedia; SVG/AVIF/etc. stay raw.
+  return ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
+    file.type,
+  ) ||
+    file.type.startsWith("video/");
 }
 
 const STATUS_MESSAGES: Record<number, string> = {
-  401: "Authorization required \u2014 connect a Nostr signing extension",
+  401: "Authorization required \u2014 try signing out and uploading again",
   402: "Payment required",
   409: "Hash mismatch \u2014 the file changed during upload",
   413: "File too large for this server",

@@ -80,10 +80,11 @@ export function operatorRouter(
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <meta name="robots" content="noindex" />
-          <title>Blossom · Admin</title>
+          <title>Obelisk Blossom · Admin</title>
           <link rel="icon" href="/favicon.ico" />
           <link rel="stylesheet" href="/blossom.css?v=1" />
           <link rel="stylesheet" href="/signer.css?v=1" />
+          <link rel="stylesheet" href="/console.css" />
           <link rel="stylesheet" href="/operator.css" />
         </head>
         <body>
@@ -159,6 +160,7 @@ export function operatorRouter(
     const { raw, policy } = store.read();
     const state = {
       token: id,
+      npub: nip19.npubEncode(operator),
       policy: display(policy),
       stats: await handle.getStats(),
       ...store.status(),
@@ -190,7 +192,20 @@ export function operatorRouter(
       const opts = pruneOptions(config, policy);
       const files = new Set<string>();
       if (opts.enabled) {
-        await pruneStorage(db, storage, opts.rules, opts.ownerless, files);
+        const result = await pruneStorage(
+          db,
+          storage,
+          opts.rules,
+          opts.ownerless,
+          config.prune.batchSize,
+          undefined,
+          undefined,
+          {
+            dryRun: true,
+            onDeleted: ({ sha256 }) => files.add(sha256),
+          },
+        );
+        if (result.errors) return c.json({ error: "preview unavailable" }, 503);
       }
       const review = { id: token(), policy, expires: Date.now() + 120000 };
       session.review = review;

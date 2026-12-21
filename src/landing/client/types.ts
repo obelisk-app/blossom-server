@@ -1,5 +1,6 @@
 export type FileStatus =
   | "pending"
+  | "queued"
   | "hashing"
   | "checking"
   | "signing"
@@ -12,6 +13,7 @@ export type FileStatus =
 
 export type MirrorStatus =
   | "pending"
+  | "queued"
   | "signing"
   | "mirroring"
   | "done"
@@ -63,7 +65,8 @@ export interface MirrorItem {
 }
 
 export interface NostrProvider {
-  signEvent(event: UnsignedNostrEvent): Promise<unknown>;
+  signEvent(event: UnsignedNostrEvent): Promise<SignedNostrEvent>;
+  getPublicKey?(): Promise<string>;
 }
 
 export interface UnsignedNostrEvent {
@@ -73,6 +76,8 @@ export interface UnsignedNostrEvent {
   tags: string[][];
 }
 
-declare global {
-  var nostr: NostrProvider | undefined;
+export interface SignedNostrEvent extends UnsignedNostrEvent {
+  id: string;
+  pubkey: string;
+  sig: string;
 }

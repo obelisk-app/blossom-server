@@ -18,6 +18,9 @@ export const UploadIsland: FC<{ config: Config; available: boolean; t: Copy }> =
                 data-limit={upload.maxSize}
                 data-media-limit={media.maxSize}
                 data-media-enabled={String(media.enabled)}
+                data-optimize-by-default={String(
+                  media.enabled && media.optimizeByDefault,
+                )}
                 data-media-require-auth={String(media.requireAuth)}
                 data-mirror-enabled={String(mirror.enabled)}
                 data-mirror-require-auth={String(mirror.requireAuth)}
@@ -29,7 +32,7 @@ export const UploadIsland: FC<{ config: Config; available: boolean; t: Copy }> =
                 <p class="load-error" role="alert">{t.unavailable}</p>
                 <noscript>{t.js}</noscript>
               </div>
-              <script src="/client.js?v=2" defer />
+              <script src="/client.js?v=3" defer />
             </>
           )
           : <p role="status">{enabled ? t.unavailable : t.disabled}</p>}
