@@ -82,7 +82,7 @@ let
 
     entrypoint = "main.ts";
     deno = pkgs.deno;
-    denoDepsHash = "sha256-VwV+WagVXen5iTNSWpJ3It0Owpd5lp2w4BPY1OUYgvE=";
+    denoDepsHash = "sha256-d3c3REjLPjRq53xZeGXwOVLi7FaGpq5TF9xA3kN1F/k=";
     runtimeInputs = [ pkgs.ffmpeg ];
     runFlags = [
       "-P"
