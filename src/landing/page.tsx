@@ -1,42 +1,110 @@
 import type { FC } from "@hono/hono/jsx";
 import type { Config } from "../config/schema.ts";
+import type { StorageRule } from "../policy/rule-schema.ts";
 import type { IDbHandle } from "../db/handle.ts";
-import { Layout } from "./layout.tsx";
-import { StatsBar } from "./stats-bar.tsx";
+import { type Language, languages } from "./locale.ts";
+import { messages } from "./messages.ts";
 import { ServerInfo } from "./server-info.tsx";
 import { UploadIsland } from "./upload-island.tsx";
 
-export const LandingPage: FC<{ db: IDbHandle; config: Config }> = async (
-  { db, config },
+interface Props {
+  db: IDbHandle;
+  config: Config;
+  rules: StorageRule[];
+  lang: Language;
+  available: boolean;
+}
+export const LandingPage: FC<Props> = async (
+  { db, config, lang, available, rules },
 ) => {
-  const stats = await db.getStats();
+  const stats = config.landing.showStats ? await db.getStats() : null;
+  const t = messages[lang];
+  const title = config.landing.title;
+  const home = `https://obelisk.ar${lang === "en" ? "" : "/" + lang}`;
   return (
-    <Layout title={config.landing.title}>
-      <header class="space-y-1">
-        <h1 class="text-4xl font-bold tracking-tight">
-          {config.landing.title}
-        </h1>
-        <p class="text-gray-400">
-          A{" "}
-          <a
-            href="https://github.com/hzrd149/blossom"
-            class="underline hover:text-gray-200"
-          >
-            Blossom
-          </a>{" "}
-          blob server
-        </p>
-      </header>
-      <StatsBar stats={stats} />
-      <ServerInfo config={config} />
-      <UploadIsland
-        requireAuth={config.upload.requireAuth}
-        uploadEnabled={config.upload.enabled}
-        mediaEnabled={config.media.enabled}
-        mediaRequireAuth={config.media.requireAuth}
-        mirrorEnabled={config.mirror.enabled}
-        mirrorRequireAuth={config.mirror.requireAuth}
-      />
-    </Layout>
+    <html lang={lang}>
+      <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="theme-color" content="#0a0a0a" />
+        <title>{title}</title>
+        <meta name="description" content={t.intro} />
+        <link rel="icon" href="/favicon.ico?v=2" />
+        <link
+          rel="preload"
+          href="/inter-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossorigin="anonymous"
+        />
+        <link rel="stylesheet" href="/blossom.css?v=1" />
+        <link rel="stylesheet" href="/signer.css?v=1" />
+      </head>
+      <body>
+        <header>
+          <nav class="wrap">
+            <a class="brand" href={home}>
+              <i class="mark" />Obelisk
+            </a>
+            <details class="locale">
+              <summary aria-label={t.language}>
+                <i class="icon globe" />
+                {lang.toUpperCase()}
+                <i class="icon down" />
+              </summary>
+              <div>
+                {Object.entries(languages).map(([code, label]) => (
+                  <a
+                    lang={code}
+                    aria-current={code === lang ? "page" : undefined}
+                    href={`/?lang=${code}`}
+                  >
+                    {label}
+                  </a>
+                ))}
+              </div>
+            </details>
+            <a class="button outline" href={`${home}/app`}>
+              {t.open}
+              <i class="icon arrow" />
+            </a>
+          </nav>
+        </header>
+        <main class="wrap">
+          <section class="intro">
+            <h1>
+              {title === "Obelisk Blossom"
+                ? (
+                  <>
+                    Obelisk <em>Blossom</em>
+                  </>
+                )
+                : title}
+            </h1>
+            <p>{t.intro}</p>
+          </section>
+          <div class="workspace">
+            <UploadIsland config={config} available={available} t={t} />
+            <ServerInfo
+              config={config}
+              rules={rules}
+              lang={lang}
+              stats={stats}
+            />
+          </div>
+        </main>
+        <footer class="wrap">
+          {config.operator && <a href={`/admin?lang=${lang}`}>Admin</a>}
+          <a href="https://github.com/hzrd149/blossom">
+            {t.docs}
+            <i class="icon arrow" />
+          </a>
+          <a href="https://github.com/obelisk-app/blossom-server">
+            {t.source}
+            <i class="icon arrow" />
+          </a>
+        </footer>
+      </body>
+    </html>
   );
 };

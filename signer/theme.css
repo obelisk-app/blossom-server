@@ -1,0 +1,114 @@
+.nui-modal-overlay {
+  --nui-bg: #151713;
+  --nui-fg: #fafafa;
+  --nui-muted: #b2b6ad;
+  --nui-border: #383d32;
+  --nui-input-bg: #23271f;
+  --nui-primary: #b4f953;
+  --nui-primary-fg: #0a0a0a;
+  --nui-primary-hover: #c6ff6b;
+  --nui-danger: #ff998d;
+  --nui-card-radius: 18px;
+  --nui-btn-radius: 24px;
+  --nui-radius: 14px;
+  --nui-space: 14px;
+  --nui-font: Inter,system-ui,sans-serif;
+  --nui-overlay-bg: #050604d9;
+  --nui-z-modal: 9999;
+  --nui-shadow: 0 14px 54px #0009;
+}
+.nui-modal-overlay .nui-modal {
+  width: min(410px,100%);
+  padding: clamp(18px,5vw,30px);
+  max-height: 94dvh;
+  overflow: auto;
+  border: 1px solid var(--nui-border);
+}
+.nui-modal .nui-widget {
+  min-width: 0;
+  width: 100%;
+  gap: 20px;
+}
+.nui-modal .nui-widget h2 {
+  font: 700 23px/1.2 Inter,sans-serif;
+  letter-spacing: -.7px;
+  margin: 0 0 7px;
+  outline: 0;
+}
+.nui-modal .nui-widget-subtitle {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.nui-modal button.nui-method-button {
+  min-height: 78px;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 14px;
+  background: #20231c;
+  line-height: 1.5;
+}
+.nui-modal .nui-method-icon {
+  background: #334123;
+  color: #b4f953;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.phone-icon,
+.extension-icon {
+  display: block;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  width: 14px;
+  height: 21px;
+}
+.extension-icon {
+  width: 22px;
+  height: 17px;
+  border-top-width: 5px;
+}
+.nui-modal .go-back {
+  justify-self: start;
+  align-self: flex-start;
+  color: #b4f953;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.nui-modal .nui-qr svg {
+  max-width: 100%;
+  height: auto;
+}
+.nui-modal .nui-qr {
+  background: white;
+}
+.nui-modal .nui-modal-close {
+  font-size: 23px;
+  min-height: 36px;
+  min-width: 36px;
+}
+.nui-modal .brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+}
+.nui-modal .nui-widget {
+  margin: 0;
+  padding: 0;
+}
+.nui-modal .nui-qr-surface {
+  max-width: 100%;
+}
+.nui-modal .nui-qr {
+  max-width: 100%;
+}
+.nui-modal a:hover,
+.nui-modal button:hover {
+  color: var(--nui-fg);
+}
+.nui-modal .nui-btn-primary:hover,
+.nui-modal .nui-tab[aria-selected=true]:hover {
+  color: var(--nui-primary-fg);
+}

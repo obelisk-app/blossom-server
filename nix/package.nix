@@ -6,6 +6,48 @@
 let
   inherit (pkgs) lib;
 
+  signer = pkgs.buildNpmPackage {
+    pname = "obelisk-blossom-signer";
+    inherit version;
+    src = lib.cleanSourceWith {
+      src = ../signer;
+      filter = path: _type: builtins.baseNameOf path != "node_modules";
+    };
+    npmDeps = pkgs.importNpmLock {
+      npmRoot = ../signer;
+      pname = "obelisk-blossom-signer";
+      inherit version;
+      packageSourceOverrides."node_modules/@nostr-wot/ui" = ../signer/nostr-wot-ui-2.0.1-obelisk.5.tgz;
+    };
+    npmConfigHook = pkgs.importNpmLock.npmConfigHook;
+    npmInstallFlags = [ "--ignore-scripts" ];
+    installPhase = ''
+      mkdir -p "$out"
+      cp ../public/signer.js ../public/signer.css "$out/"
+    '';
+  };
+
+  adminBundleHash = "sha256-+S2XVf9OfkqQnQyu/woMRGSeF4JCZ7KiI67X69z6024=";
+  adminBundle = (pkgs.buildDenoBundle {
+    pname = "blossom-server-admin";
+    inherit version src;
+    configFile = "src/admin/client/deno.json";
+    lockFile = "src/admin/client/deno.lock";
+    entrypoint = "src/admin/client/main.tsx";
+    bundleName = "client.js";
+    bundleFlags = [
+      "--minify"
+      "--platform=browser"
+    ];
+    hash = adminBundleHash;
+  }).overrideAttrs {
+    postBuild = ''
+      deno run --frozen --lock=src/admin/styles/deno.lock \
+        --config=src/admin/styles/deno.json -A npm:@tailwindcss/cli@4.3.5 \
+        -i src/admin/styles/input.css -o "$out/styles.css" --minify
+    '';
+  };
+
   clientBundle = pkgs.buildDenoBundle {
     pname = "blossom-server-client";
     inherit version src;
@@ -20,25 +62,41 @@ let
       "--platform=browser"
     ];
 
-    hash = "sha256-sI3XH0PqG0+2O9Sgdf4KDfInX5pleyXjyIILARub9P0=";
+    hash = "sha256-LrZbTMRlNVQJTcO59thSxzhb2OpXsK1DQgffpcrnX6M=";
   };
 
-  blossom-server = pkgs.buildDenoApplication {
+  styles = pkgs.runCommand "blossom-server-styles-${version}.css" {
+    nativeBuildInputs = [ pkgs.tailwindcss ];
+  } ''
+    cd ${src}
+    tailwindcss \
+      -c tailwind.config.js \
+      -i src/landing/styles/input.css \
+      -o "$out" \
+      --minify
+  '';
+
+  blossom-server = lib.makeOverridable pkgs.buildDenoApplication {
     pname = "blossom-server";
     inherit version src;
 
     entrypoint = "main.ts";
-    denoDepsHash = "sha256-0Z0hloRWc3QVK2Kn2fctc1bz9TV1y/vTNo2sNYi65Yg=";
+    deno = pkgs.deno;
+    denoDepsHash = "sha256-d3c3REjLPjRq53xZeGXwOVLi7FaGpq5TF9xA3kN1F/k=";
     runtimeInputs = [ pkgs.ffmpeg ];
-    runFlags = [ "-P" ];
+    runFlags = [
+      "-P"
+      "--vendor"
+      "--node-modules-dir=auto"
+    ];
 
     postPatch = ''
-      client_bundle="${builtins.placeholder "out"}/share/blossom-server/public/client.js"
-      substituteInPlace src/routes/landing.tsx \
-        --replace-fail 'const CLIENT_BUNDLE_PATH = "./public/client.js";' \
-                       "const CLIENT_BUNDLE_PATH = \"$client_bundle\";"
-
+      mkdir -p public/admin
+      cp ${adminBundle}/client.js public/admin/client.js
+      cp ${adminBundle}/styles.css public/admin/styles.css
       cp ${clientBundle}/client.js public/client.js
+      cp ${signer}/signer.js ${signer}/signer.css public/
+      cp ${styles} public/styles.css
     '';
 
     meta = {
@@ -50,6 +108,6 @@ let
 in
 {
   default = blossom-server;
-  inherit blossom-server clientBundle;
+  inherit blossom-server clientBundle adminBundle styles;
   denoDeps = blossom-server.denoDeps;
 }

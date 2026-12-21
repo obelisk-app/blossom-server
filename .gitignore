@@ -7,8 +7,11 @@ config.yml
 dist
 .netrc
 public/client.js
+public/signer.js
+public/signer.css
+public/styles.css
+public/admin/
 result
-.planning
 .claude
 vendor
 blossom-vm.qcow2

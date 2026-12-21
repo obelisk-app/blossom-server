@@ -1,7 +1,8 @@
 import type { Context, MiddlewareHandler } from "@hono/hono";
 import { HTTPException } from "@hono/hono/http-exception";
+import { decodeBase64 } from "@std/encoding/base64";
 import { decodeBase64Url } from "@std/encoding/base64url";
-import { verifyEvent } from "nostr-tools/pure";
+import { validateEvent, verifyEvent } from "nostr-tools/pure";
 import type { NostrEvent } from "nostr-tools";
 import { debug } from "./debug.ts";
 
@@ -20,6 +21,14 @@ export interface BlossomVariables {
   auth: NostrEvent | undefined;
   authType: string | undefined;
   authExpiration: number | undefined;
+  /** Resolved client address (see middleware/client-ip.ts); null when unknown. */
+  clientIp: string | null;
+}
+
+function isNostrEvent(value: unknown): value is NostrEvent {
+  if (!validateEvent(value)) return false;
+  const candidate = value as Partial<NostrEvent>;
+  return typeof candidate.id === "string" && typeof candidate.sig === "string";
 }
 
 /**
@@ -64,26 +73,38 @@ export function parseAuthEvent(
 ): NostrEvent {
   const now = Math.floor(Date.now() / 1000);
 
-  let auth: NostrEvent;
+  let parsed: unknown;
   try {
-    // BUD-11 specifies Base64url; fall back to standard Base64 (atob) for
+    // BUD-11 specifies Base64url; fall back to standard Base64 for
     // clients that encode with the standard alphabet (e.g. older nak versions).
     let decoded: string;
     try {
       decoded = new TextDecoder().decode(decodeBase64Url(raw));
     } catch {
-      decoded = atob(raw);
+      decoded = new TextDecoder().decode(decodeBase64(raw));
     }
-    auth = JSON.parse(decoded) as NostrEvent;
+    parsed = JSON.parse(decoded);
   } catch {
     throw new HTTPException(400, {
       message: "Invalid Authorization header encoding",
     });
   }
 
+  if (!isNostrEvent(parsed)) {
+    throw new HTTPException(400, {
+      message: "Invalid Authorization event",
+    });
+  }
+  const auth = parsed;
+
   // BUD-11 validation
   if (auth.kind !== 24242) {
     throw new HTTPException(400, { message: "Auth event must be kind 24242" });
+  }
+  if (!Number.isSafeInteger(auth.created_at)) {
+    throw new HTTPException(400, {
+      message: "Auth event created_at must be a safe unix-seconds integer",
+    });
   }
   const drift = auth.created_at - now;
   if (drift > 60) {
@@ -98,7 +119,18 @@ export function parseAuthEvent(
       message: "Auth event missing expiration tag",
     });
   }
-  if (parseInt(expiration, 10) < now) {
+  if (!/^\d+$/.test(expiration)) {
+    throw new HTTPException(400, {
+      message: "Auth event expiration must be a unix-seconds integer",
+    });
+  }
+  const expiresAt = Number(expiration);
+  if (!Number.isSafeInteger(expiresAt)) {
+    throw new HTTPException(400, {
+      message: "Auth event expiration out of range",
+    });
+  }
+  if (expiresAt < now) {
     throw new HTTPException(401, { message: "Auth token expired" });
   }
 
@@ -130,9 +162,10 @@ export function parseAuthEvent(
 }
 
 /**
- * Global auth middleware — parse-only, never blocks.
+ * Global auth middleware — validates supplied Nostr credentials.
  * Populates ctx variables: auth, authType, authExpiration.
- * Call requireAuth() or optionalAuth() in route handlers for enforcement.
+ * Invalid supplied credentials reject the request, including on public routes.
+ * Missing credentials pass through; route handlers enforce requirements with requireAuth().
  */
 export function authMiddleware(
   publicDomain: string,
@@ -157,16 +190,12 @@ export function authMiddleware(
         ctx.set("authType", auth.tags.find((t) => t[0] === "t")?.[1]);
         ctx.set(
           "authExpiration",
-          parseInt(
-            auth.tags.find((t) => t[0] === "expiration")?.[1] ?? "0",
-            10,
-          ),
+          Number(auth.tags.find((t) => t[0] === "expiration")?.[1]),
         );
       } catch (err) {
         debug("[auth]", "Auth parse error", err);
 
-        // Parse failure: leave auth undefined, let route handlers decide
-        // if auth is required they will reject; if optional they won't care
+        // Reject invalid supplied credentials; only missing credentials pass through.
         if (!(err instanceof HTTPException)) {
           console.warn("Auth parse error:", err);
           throw new HTTPException(500, { message: "Internal server error" });
@@ -196,8 +225,7 @@ export function requireAuth(
   const authType = ctx.get("authType");
   if (authType !== verb) {
     throw new HTTPException(403, {
-      message:
-        `Auth token type "${authType}" does not match required "${verb}"`,
+      message: `Auth token type "${authType}" does not match required "${verb}"`,
     });
   }
   return auth;
@@ -205,7 +233,7 @@ export function requireAuth(
 
 /**
  * Get auth if present, without enforcing it.
- * Returns undefined if no auth header or if parsing failed.
+ * Returns undefined if no Nostr credentials were supplied.
  */
 export function optionalAuth(
   ctx: Context<{ Variables: BlossomVariables }>,
@@ -218,8 +246,8 @@ export function optionalAuth(
  * Required for upload, delete operations per BUD-11.
  */
 export function requireXTag(auth: NostrEvent, hash: string): void {
-  const xTags = auth.tags.filter((t) => t[0] === "x");
-  if (xTags.length > 0 && !xTags.some((t) => t[1] === hash)) {
+  const matches = auth.tags.some((tag) => tag[0] === "x" && tag[1] === hash);
+  if (!matches) {
     throw new HTTPException(403, {
       message: `Auth token does not authorize operation on blob ${hash}`,
     });

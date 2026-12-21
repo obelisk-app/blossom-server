@@ -1,5 +1,107 @@
 # blossom-server
 
+## Unreleased
+
+### Minor Changes
+
+- Add `pubkeysFile` to storage rules: a hot-reloaded file of hex pubkeys, so a large or frequently-changing uploader list (e.g. a web-of-trust sync) doesn't live in config.yml or need a restart. A missing file counts as empty (fail closed). Pruning filters owners of file-scoped rules in memory, since such lists can exceed SQLite's bound-parameter limit.
+- Add `storage.sandboxBlobs` (default off): serve blobs with `Content-Security-Policy: default-src 'none'; sandbox` and `X-Content-Type-Options: nosniff`, so an uploaded HTML/SVG/JS file can't run as a page on the server's origin.
+- Keep Obelisk's reviewed signer, localized uploader and exclusive NIP-98 operator panel on the 6.5.1 runtime, including live tier retention and bounded previews.
+
+## 6.5.1 - 2026-12-21
+
+### Patch Changes
+
+- Retain admin reports after dismissal and blob removal, with status, availability, reporter, and owner filters, profile links to filtered views, and explicit
+  cleanup for dismissed reports or missing blobs.
+- Default admin user bans to taking uniquely owned content offline, with independent keep/ban/remove and unique/all ownership controls, retained banned-file
+  cleanup in Moderation, and revalidated blob downloads so later bans block cached responses.
+- Pin the Docker runtime to Deno 2.9.9 on Debian for the V8 JSON parser security fix ([#81](https://github.com/hzrd149/blossom-server/pull/81)).
+- Allow Nix users to override the Deno runtime through the `blossom-server` package.
+
+## 6.5.0 - 2026-11-21
+
+### Minor Changes
+
+- Strip source metadata and chapters from new `/media` video transcodes unless `media.video.keepMetadata` is enabled.
+- Add `media.optimizeByDefault` to pre-select optimization in the landing uploader.
+- Add MIME-prefix filtering with `?type=` on `GET /list/:pubkey`, treating untyped uploads as `application/octet-stream`.
+- Replace `/admin` with a console featuring content previews, bulk deletion, Nostr profiles, report moderation, and global search.
+- Add an admin rule builder with upload checks and pruning controls, preserving YAML comments and hot-reloading `storage.rules`, with config export for
+  read-only files.
+- Add optional `enabled` and `note` fields to storage rules.
+- Add admin pubkey and blob bans to block uploads, mirrors, and reports from banned users and delete and prevent re-uploading banned blobs.
+- Add `nip05Domains` storage allowlists, refreshed from domain Nostr directories every `storage.nip05.refreshIntervalMs`.
+- Add storage rule `basis: uploaded` to expire blobs a fixed time after upload instead of after last access.
+- Add `network.trustedProxies` and `network.clientIpHeader` to resolve client IPs behind reverse proxies.
+- Add opt-in Prometheus `metrics` for HTTP, storage, workers, and pruning, plus a Docker Compose `monitoring` profile.
+
+### Patch Changes
+
+- Improve landing upload and mirror throughput with bounded concurrency, batched authorization, and progress preserved across uploader tabs.
+- Bound media processing resources and video subprocess execution on `/media`, `/upload`, and `/mirror` (#75).
+- Fix MIME detection hangs on malformed ASF uploads by upgrading `file-type` to v22 (GHSA-5v7r-6r5c-r473).
+- Reject fractional and unsafe BUD-11 `created_at` timestamps with HTTP 400 (#73).
+- Restore S3 `publicURL` redirects for blob downloads, including Range requests, instead of returning 404 (#68).
+- Keep blob records until storage deletion succeeds so failed prune deletions are retried (#33).
+- Reject cross-site admin mutations and throttle failed `/admin` logins per IP with exponential backoff (#74).
+- Revalidate the landing page and public assets so browsers receive updates after deployment.
+
+## 6.4.2 - 2026-11-06
+
+### Minor Changes
+
+- Add the `landing.showStats` option to hide the "Server Stats" section of the landing page; contributed by [@nogringo](https://github.com/nogringo) in
+  [#70](https://github.com/hzrd149/blossom-server/pull/70).
+
+### Patch Changes
+
+- Fix the `docker-compose.yml` health check, which always marked the container unhealthy because the image has no `wget`. It now probes with Deno and also
+  passes when the landing page is disabled; contributed by [@nogringo](https://github.com/nogringo) in [#69](https://github.com/hzrd149/blossom-server/pull/69).
+- Fix the landing page showing two nested scrollbars by disabling the window.nostr.js page overflow style injection.
+
+## 6.4.1 - 2026-10-06
+
+### Patch Changes
+
+- Omit query strings from paired access logs while preserving encoded paths, request methods, response status, timing, and error context; contributed by
+  [@mptfire](https://github.com/mptfire) in [#64](https://github.com/hzrd149/blossom-server/pull/64).
+- Honor weak `If-None-Match` validators and validator lists while preserving strong emitted ETags and conditional security/cache headers.
+- Serve stored HTML, XML-derived, and `multipart/x-mixed-replace` blobs as attachments and add `nosniff` to successful blob responses while keeping ordinary
+  media inline; contributed by [@mptfire](https://github.com/mptfire) in [#63](https://github.com/hzrd149/blossom-server/pull/63).
+- Strictly validate BUD-11 expiration integers and require matching blob-hash scope for protected upload and delete operations; contributed by
+  [@mptfire](https://github.com/mptfire) in [#62](https://github.com/hzrd149/blossom-server/pull/62).
+- Reject malformed blob and static-asset paths before unnecessary filesystem access, including conservative filesystem byte bounds, while retaining bounded
+  cosmetic blob extensions; contributed by [@mptfire](https://github.com/mptfire) in [#54](https://github.com/hzrd149/blossom-server/pull/54).
+- Reject multipart and URL-encoded envelopes before authentication or upload processing so only raw blob bytes reach `/upload` and `/media`; contributed by
+  [@mptfire](https://github.com/mptfire) in [#53](https://github.com/hzrd149/blossom-server/pull/53).
+
+## 6.4.0
+
+### Minor Changes
+
+- Add an independent `media.requirePubkeyInRule` setting, enabled by default, with a warned compatibility fallback for existing media configurations.
+- Add opt-in strict config loading through `BLOSSOM_REQUIRE_CONFIG`, enabled by default in the Docker Compose example and NixOS module.
+- Allow landing-page uploads and mirrors without signing in first by generating a persistent browser-local Nostr identity. Add controls to back up the local
+  secret key, sign in with a NIP-07 or NIP-46 signer, and safely switch or sign out of identities.
+
+### Patch Changes
+
+- Recover stale media derivative mappings by re-optimizing the uploaded file and replacing the dangling mapping.
+- Avoid a mirror deduplication race by confirming the existing blob record before discarding staged data.
+- Allow the blob API to start with a warning when compiled UI styles are missing instead of refusing startup.
+- Compile, package, and serve the landing and admin Tailwind stylesheet locally instead of loading Tailwind's development CDN at runtime.
+- Upgrade Applesauce dependencies to 6.2 and adapt admin Nostr profile loading to the updated profile model.
+- Add deterministic Nix rebuild validation for dependencies, the landing-page bundle, and the final server package.
+- Add a `deno task update:nix-hashes` command that refreshes stale fixed-output hashes and verifies the resulting Nix builds.
+- Run Deno tests on pushes and pull requests, verify multi-architecture Docker builds on non-`master` branches, and limit image publishing to `master` and
+  release tags.
+- Bound expiry and ownerless pruning with cursor-based batches while preserving ordered first-match retention rules and allowing later blobs to progress past
+  deletion failures.
+- Reject mirror requests from pubkeys absent from every storage-rule allowlist before fetching the remote origin.
+- Enforce configured upload and media size limits against streamed bytes, even when clients or mirror origins underreport `Content-Length`.
+- Harden mirror fetching against SSRF through DNS-resolved local addresses, IPv6 address variants, and redirect destinations.
+
 ## 6.3.1
 
 ### Patch Changes
@@ -11,67 +113,52 @@
 
 ### Minor Changes
 
-- Add reproducible Nix flake packaging with a development shell, package build,
-  app wrapper, and CI flake checks.
-- Add a configurable media temporary directory and make local storage commits
-  work across filesystems.
-- Clean up scanner-reported AI slop and lint findings without changing runtime
-  behavior.
+- Add reproducible Nix flake packaging with a development shell, package build, app wrapper, and CI flake checks.
+- Add a configurable media temporary directory and make local storage commits work across filesystems.
+- Clean up scanner-reported AI slop and lint findings without changing runtime behavior.
 
 ## 6.2.1
 
 ### Patch Changes
 
-- Drain request bodies on `/upload` dedup hits instead of cancelling them so
-  large re-uploads can receive the successful 200 response reliably.
+- Drain request bodies on `/upload` dedup hits instead of cancelling them so large re-uploads can receive the successful 200 response reliably.
 
 ## 6.2.0
 
 ### Minor Changes
 
-- Add NIP-94 file metadata tags to blob descriptors returned by `/upload`,
-  `/mirror`, `/media`, and `/list/:pubkey`, including `url`, `m`, `x`, `size`,
-  optional `dim`, and transformed-media `ox` tags.
-- Persist NIP-94 metadata with blob records so descriptors can preserve derived
-  metadata across deduped uploads and list responses.
-- Add best-effort media thumbnail generation for `/media` uploads. Thumbnails
-  are generated for images and videos when possible, returned as NIP-94 `thumb`
-  tags, stored as ownerless blobs, and kept tied to their parent media blob for
-  prune/delete cleanup.
+- Add NIP-94 file metadata tags to blob descriptors returned by `/upload`, `/mirror`, `/media`, and `/list/:pubkey`, including `url`, `m`, `x`, `size`, optional
+  `dim`, and transformed-media `ox` tags.
+- Persist NIP-94 metadata with blob records so descriptors can preserve derived metadata across deduped uploads and list responses.
+- Add best-effort media thumbnail generation for `/media` uploads. Thumbnails are generated for images and videos when possible, returned as NIP-94 `thumb`
+  tags, stored as ownerless blobs, and kept tied to their parent media blob for prune/delete cleanup.
 
 ## 6.1.5
 
 ### Patch Changes
 
-- `HEAD /upload` now returns **200** when the upload would be accepted (was
-  204). The 204 status code is no longer used on the HEAD endpoint.
+- `HEAD /upload` now returns **200** when the upload would be accepted (was 204). The 204 status code is no longer used on the HEAD endpoint.
 
 ## 6.1.4
 
 ### Patch Changes
 
-- Honor `X-Forwarded-Proto` (and RFC 7239 `Forwarded`) when building blob
-  descriptor URLs so `url` fields use `https://` when the original client
-  request was HTTPS through a TLS-terminating reverse proxy
+- Honor `X-Forwarded-Proto` (and RFC 7239 `Forwarded`) when building blob descriptor URLs so `url` fields use `https://` when the original client request was
+  HTTPS through a TLS-terminating reverse proxy
 
 ## 6.1.3
 
 ### Patch Changes
 
-- Replace landing-page WebCrypto hashing with `@noble/hashes` and remove
-  `crypto.randomUUID()` usage so the client works better on insecure origins
-- Add `window.nostr.js` to the landing bundle to provide a NIP-46 fallback when
-  no NIP-07 browser extension is installed
-- Stop runtime client bundling, document the prebuilt `public/client.js`
-  requirement, and serve the entire `public/` directory through Hono static
-  middleware
+- Replace landing-page WebCrypto hashing with `@noble/hashes` and remove `crypto.randomUUID()` usage so the client works better on insecure origins
+- Add `window.nostr.js` to the landing bundle to provide a NIP-46 fallback when no NIP-07 browser extension is installed
+- Stop runtime client bundling, document the prebuilt `public/client.js` requirement, and serve the entire `public/` directory through Hono static middleware
 
 ## 6.1.1
 
 ### Patch Changes
 
-- Fix bug with auth event validation errors not being passed through to the
-  client
+- Fix bug with auth event validation errors not being passed through to the client
 
 ## 6.1.0
 
@@ -79,24 +166,19 @@
 
 - More specific HTTP status codes across endpoints:
   - `PUT /upload` returns **201** for newly created blobs
-  - `HEAD /upload` return **204** when the upload would be accepted **200** when
-    the blob already exists
+  - `HEAD /upload` return **204** when the upload would be accepted **200** when the blob already exists
   - `DELETE /:sha256` returns **204** on success
   - Upload and media endpoints return **409** on SHA-256 hash mismatch (was 400)
   - `/media` optimization failures return **422** (was 500)
-- `HEAD /media` now checks `X-Content-Length` (413) and `X-Content-Type` (415)
-  before accepting the upload stream
-- Landing page upload and mirror UI now preflights, retries on 429/503, and
-  shows user-friendly status messages
+- `HEAD /media` now checks `X-Content-Length` (413) and `X-Content-Type` (415) before accepting the upload stream
+- Landing page upload and mirror UI now preflights, retries on 429/503, and shows user-friendly status messages
 
 ## 6.0.3
 
 ### Patch Changes
 
-- Return full blob URLs using the incoming request protocol when `publicDomain`
-  is configured
-- Add end-to-end coverage that validates returned blob descriptor URLs are
-  absolute valid URLs
+- Return full blob URLs using the incoming request protocol when `publicDomain` is configured
+- Add end-to-end coverage that validates returned blob descriptor URLs are absolute valid URLs
 
 ## 6.0.2
 

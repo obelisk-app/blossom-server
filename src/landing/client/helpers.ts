@@ -47,11 +47,11 @@ export function parseBlossomRef(raw: string): BlossomRef | null {
     const sha256 = match[1].toLowerCase();
 
     // Extract extension and xs (server hint) from the URI
-    const dotIdx = rest.indexOf(".");
-    const extAndQuery = dotIdx >= 0 ? rest.slice(dotIdx) : "";
-    const qIdx = extAndQuery.indexOf("?");
-    const ext = qIdx >= 0 ? extAndQuery.slice(0, qIdx) : extAndQuery; // e.g. ".pdf"
-    const query = qIdx >= 0 ? extAndQuery.slice(qIdx + 1) : "";
+    const [filename, query] = rest.split("?", 2);
+    const ext = filename.slice(hashPart.length);
+    if (hashPart.length !== 64 || (ext && !/^\.[a-z0-9_-]+$/i.test(ext))) {
+      return null;
+    }
 
     // Resolve to an HTTP URL using the first xs hint, or fall back to bare hash path
     let mirrorUrl: string;
@@ -121,7 +121,9 @@ export async function sha256Hex(file: File): Promise<string> {
 }
 
 export function createClientId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${Date.now().toString(36)}-${
+    Math.random().toString(36).slice(2, 10)
+  }`;
 }
 
 export function formatBytes(bytes: number): string {
@@ -133,11 +135,15 @@ export function formatBytes(bytes: number): string {
 }
 
 export function isMediaFile(file: File): boolean {
-  return file.type.startsWith("image/") || file.type.startsWith("video/");
+  // Match the image formats accepted by optimizeMedia; SVG/AVIF/etc. stay raw.
+  return ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
+    file.type,
+  ) ||
+    file.type.startsWith("video/");
 }
 
 const STATUS_MESSAGES: Record<number, string> = {
-  401: "Authorization required \u2014 connect a Nostr signing extension",
+  401: "Authorization required \u2014 try signing out and uploading again",
   402: "Payment required",
   409: "Hash mismatch \u2014 the file changed during upload",
   413: "File too large for this server",
@@ -149,7 +155,10 @@ const STATUS_MESSAGES: Record<number, string> = {
 };
 
 /** Map an HTTP status code to actionable user-facing text. */
-export function friendlyErrorMessage(status: number, xReason: string | null = null): string {
+export function friendlyErrorMessage(
+  status: number,
+  xReason: string | null = null,
+): string {
   const base = STATUS_MESSAGES[status];
   if (base && xReason) return `${base} \u2014 ${xReason}`;
   if (base) return base;

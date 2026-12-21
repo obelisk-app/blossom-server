@@ -1,117 +1,79 @@
 import type { FC } from "@hono/hono/jsx";
-import type { Config } from "../config/schema.ts";
+import type { Config, StorageRule } from "../config/schema.ts";
+import type { BlobStats } from "../db/blobs.ts";
+import { bytes, type Language } from "./locale.ts";
+import { messages } from "./messages.ts";
 
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  const val = bytes / Math.pow(1024, i);
-  return `${val % 1 === 0 ? val : val.toFixed(2)} ${units[i]}`;
-}
-
-export const ServerInfo: FC<{ config: Config }> = ({ config }) => {
-  const { upload, storage, media } = config;
-  const allowedTypes = storage.rules.length > 0
-    ? [...new Set(storage.rules.map((r) => r.type))]
-    : ["All types accepted"];
-
+export const ServerInfo: FC<
+  {
+    config: Config;
+    rules: StorageRule[];
+    stats: BlobStats | null;
+    lang: Language;
+  }
+> = ({ config, rules, stats, lang }) => {
+  const { upload, media } = config;
+  const t = messages[lang];
+  const types = [...new Set(rules.map((r) => r.type))];
+  const info = [
+    [t.limit, bytes(upload.maxSize, lang)],
+    [t.auth, upload.requireAuth ? t.required : t.optional],
+    [t.types, !types.length || types.includes("*") ? t.any : types.join(", ")],
+    [t.media, media.enabled ? t.on : t.off],
+  ];
+  if (media.enabled) {
+    const { image, video } = media;
+    info.push([t.mediaAuth, media.requireAuth ? t.required : t.optional], [
+      t.mediaLimit,
+      bytes(media.maxSize, lang),
+    ], [
+      t.image,
+      `${image.outputFormat} · ${image.maxWidth}×${image.maxHeight} · q${image.quality}${
+        image.progressive ? " · " + t.progressive : ""
+      } · ${image.fps}fps`,
+    ], [
+      t.video,
+      `${video.format} · ${video.videoCodec} · ${video.audioCodec} · ${video.maxHeight}p · ${video.maxFps}fps · q${video.quality}`,
+    ]);
+  }
   return (
-    <section id="server-info">
-      <h2 class="text-lg font-semibold text-gray-400 mb-4">Server Info</h2>
-      <div class="bg-gray-900 rounded-xl p-6 border border-gray-800 space-y-4">
-        {/* Upload section */}
-        <div class="flex items-center justify-between">
-          <span class="text-gray-400 text-sm">Max upload size</span>
-          <span class="font-mono text-white">
-            {formatBytes(upload.maxSize)}
-          </span>
-        </div>
-        <div class="flex items-center justify-between">
-          <span class="text-gray-400 text-sm">Authentication</span>
-          {upload.requireAuth
-            ? (
-              <span class="bg-yellow-900 text-yellow-300 text-xs font-semibold px-2 py-1 rounded">
-                Required
-              </span>
-            )
-            : (
-              <span class="bg-green-900 text-green-300 text-xs font-semibold px-2 py-1 rounded">
-                Open
-              </span>
-            )}
-        </div>
-        <div class="flex items-start justify-between gap-4">
-          <span class="text-gray-400 text-sm shrink-0">Accepted types</span>
-          <div class="flex flex-wrap gap-1 justify-end">
-            {allowedTypes.map((t) => (
-              <span class="bg-gray-800 text-gray-300 text-xs font-mono px-2 py-0.5 rounded">
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div class="border-t border-gray-800" />
-
-        {/* Media optimization section */}
-        <div class="flex items-center justify-between">
-          <span class="text-gray-400 text-sm">Media optimization</span>
-          {media.enabled
-            ? (
-              <span class="bg-blue-900 text-blue-300 text-xs font-semibold px-2 py-1 rounded">
-                Enabled
-              </span>
-            )
-            : (
-              <span class="bg-gray-800 text-gray-500 text-xs font-semibold px-2 py-1 rounded">
-                Disabled
-              </span>
-            )}
-        </div>
-        {media.enabled && (
-          <>
-            <div class="flex items-center justify-between">
-              <span class="text-gray-400 text-sm">Media auth</span>
-              {media.requireAuth
-                ? (
-                  <span class="bg-yellow-900 text-yellow-300 text-xs font-semibold px-2 py-1 rounded">
-                    Required
-                  </span>
-                )
-                : (
-                  <span class="bg-green-900 text-green-300 text-xs font-semibold px-2 py-1 rounded">
-                    Open
-                  </span>
-                )}
+    <aside id="server-info" class="lc-card">
+      {stats && (
+        <section>
+          <h2>
+            <i class="icon activity" />
+            {t.stats}
+          </h2>
+          <dl>
+            <div>
+              <dt>{t.files}</dt>
+              <dd>{stats.blobCount.toLocaleString(lang)}</dd>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-gray-400 text-sm">Max media size</span>
-              <span class="font-mono text-white">
-                {formatBytes(media.maxSize)}
-              </span>
+            <div>
+              <dt>{t.storage}</dt>
+              <dd>{bytes(stats.totalSize, lang)}</dd>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-gray-400 text-sm">Image output</span>
-              <span class="font-mono text-gray-300 text-xs">
-                {media.image.outputFormat} ·{" "}
-                {media.image.maxWidth}×{media.image.maxHeight}{" "}
-                · q{media.image.quality}
-                {media.image.progressive ? " · progressive" : ""}
-                {` · ${media.image.fps}fps`}
-              </span>
+            <div>
+              <dt>{t.today}</dt>
+              <dd>{stats.dailyUploads.toLocaleString(lang)}</dd>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-gray-400 text-sm">Video output</span>
-              <span class="font-mono text-gray-300 text-xs">
-                {media.video.format} · {media.video.videoCodec} ·{" "}
-                {media.video.audioCodec} · {media.video.maxHeight}p ·{" "}
-                {media.video.maxFps}fps · q{media.video.quality}
-              </span>
+          </dl>
+        </section>
+      )}
+      <section>
+        <h2>
+          <i class="icon settings" />
+          {t.info}
+        </h2>
+        <dl>
+          {info.map(([label, value]) => (
+            <div>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
             </div>
-          </>
-        )}
-      </div>
-    </section>
+          ))}
+        </dl>
+      </section>
+    </aside>
   );
 };

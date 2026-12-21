@@ -1,0 +1,53 @@
+@import "tailwindcss" source(none);
+@source "../client";
+
+@plugin "daisyui" {
+  themes: dark --default;
+  logs: false;
+}
+
+:root {
+  color-scheme: dark;
+  --color-base-100: #171717;
+  --color-base-200: #0a0a0a;
+  --color-base-300: #262626;
+  --color-base-content: #fafafa;
+  --color-primary: #b4f953;
+  --color-primary-content: #0a0a0a;
+  --color-accent: #b4f953;
+  --color-accent-content: #0a0a0a;
+  --color-success: #b4f953;
+  --color-success-content: #0a0a0a;
+  --color-error: #ef4444;
+  --color-error-content: #0a0a0a;
+  --radius-box: 12px;
+}
+.btn {
+  border-radius: 999px;
+}
+.lc-grid-bg :is(.card, .rounded-box, .stats) {
+  background-color: #171717;
+}
+.lc-grid-bg .table {
+  background-color: #171717;
+}
+@media (max-width: 900px) {
+  .lc-console .admin-header-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    gap: 10px;
+  }
+  .lc-console .admin-header-bar form {
+    grid-column: 1/-1;
+    max-width: none;
+  }
+  .lc-console .admin-header-bar input {
+    min-width: 0;
+  }
+}
+
+@layer base {
+  body {
+    @apply min-h-screen bg-base-200 text-base-content;
+  }
+}
