@@ -37,7 +37,7 @@ export const LandingPage: FC<Props> = async (
           type="font/woff2"
           crossorigin="anonymous"
         />
-        <link rel="stylesheet" href="/blossom.css?v=1" />
+        <link rel="stylesheet" href="/blossom.css?v=6.5.1" />
         <link rel="stylesheet" href="/signer.css?v=1" />
       </head>
       <body>

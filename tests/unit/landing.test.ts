@@ -55,7 +55,7 @@ Deno.test("Landing is standards-mode, localized, self-hosted and honors disabled
     assertStringIncludes(page, 'lang="es"');
     assertStringIncludes(page, "Test &lt;script&gt;");
     assertStringIncludes(page, "no admite subidas");
-    assertStringIncludes(page, "/blossom.css");
+    assertStringIncludes(page, "/blossom.css?v=6.5.1");
     assertEquals(page.includes("tailwindcss"), false);
     assertEquals(page.includes("/client.js"), false);
   } finally {

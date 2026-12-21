@@ -77,7 +77,16 @@ Deno.test("Operator: scoped NIP-98, one-time review, conflict checks, persistent
     assertEquals(page.headers.get("access-control-allow-origin"), null);
     const html = await page.text();
     assertEquals(html.includes(publicKey), false);
-    assertStringIncludes(html, "/operator.js");
+    for (
+      const asset of [
+        "blossom.css",
+        "console.css",
+        "operator.css",
+        "operator.js",
+      ]
+    ) {
+      assertStringIncludes(html, `/${asset}?v=6.5.1`);
+    }
     for (
       const url of [
         "/admin/api/summary",
