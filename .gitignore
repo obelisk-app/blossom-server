@@ -7,6 +7,8 @@ config.yml
 dist
 .netrc
 public/client.js
+public/signer.js
+public/signer.css
 result
 .planning
 .claude

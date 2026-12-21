@@ -33,6 +33,12 @@ export async function buildApp(
   // Request/response logging
   app.use("*", requestLogger);
 
+  // The operator API is same-origin only. Keep it outside public BUD CORS.
+  if (config.operator) {
+    const { operatorRouter } = await import("./routes/operator.tsx");
+    app.route("/admin", operatorRouter(db, storage, config));
+  }
+
   // BUD-01: CORS headers on all responses + OPTIONS preflight
   app.use("*", corsMiddleware);
 

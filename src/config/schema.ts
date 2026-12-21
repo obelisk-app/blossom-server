@@ -600,6 +600,10 @@ export const ConfigSchema = z
       .describe(
         "Prune loop timing settings. The prune loop deletes expired blobs according to storage.rules.",
       ),
+    operator: z.object({
+      publicKey: z.string().regex(/^[0-9a-f]{64}$/),
+      stateDir: z.string().startsWith("/"),
+    }).strict().optional(),
     dashboard: DashboardSchema.optional()
       .transform((v) => v ?? DashboardSchema.parse({}))
       .describe("Admin dashboard and API settings."),

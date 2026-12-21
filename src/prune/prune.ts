@@ -47,6 +47,7 @@ export async function pruneStorage(
   storage: IBlobStorage,
   rules: StorageRule[],
   removeWhenNoOwners: boolean,
+  preview?: Set<string>,
 ): Promise<PruneResult> {
   let deleted = 0;
   let errors = 0;
@@ -62,6 +63,7 @@ export async function pruneStorage(
     try {
       cutoffSeconds = now - parseDuration(rule.expiration);
     } catch (err) {
+      if (preview) throw err;
       console.warn(
         `[prune] Skipping rule (invalid expiration "${rule.expiration}"):`,
         err,
@@ -76,15 +78,20 @@ export async function pruneStorage(
       if (rule.pubkeysFile) {
         // File-backed lists can be huge; filter owners here, not in SQL.
         const seen = new Set<string>();
-        rows = (await getBlobsForPruneWithOwners(db, typePattern)).filter((r) => {
-          if (seen.has(r.sha256) || !ruleHasPubkey(rule, r.owner)) return false;
-          seen.add(r.sha256);
-          return true;
-        });
+        rows = (await getBlobsForPruneWithOwners(db, typePattern)).filter(
+          (r) => {
+            if (seen.has(r.sha256) || !ruleHasPubkey(rule, r.owner)) {
+              return false;
+            }
+            seen.add(r.sha256);
+            return true;
+          },
+        );
       } else {
         rows = await getBlobsForPrune(db, typePattern, rule.pubkeys);
       }
     } catch (err) {
+      if (preview) throw err;
       console.warn(
         `[prune] Failed to query blobs for rule type="${rule.type}":`,
         err,
@@ -101,6 +108,13 @@ export async function pruneStorage(
       const lastSeen = row.accessed ?? row.uploaded;
 
       if (lastSeen < cutoffSeconds) {
+        if (preview) {
+          preview.add(row.sha256);
+          for (
+            const thumb of await getMediaThumbnailsForParent(db, row.sha256)
+          ) preview.add(thumb.sha256);
+          continue;
+        }
         try {
           const ext = mimeToExt(row.type);
           const thumbnails = await getMediaThumbnailsForParent(db, row.sha256);
@@ -125,6 +139,7 @@ export async function pruneStorage(
     try {
       ownerless = await getOwnerlessBlobSha256s(db);
     } catch (err) {
+      if (preview) throw err;
       console.warn("[prune] Failed to query ownerless blobs:", err);
       ownerless = [];
     }
@@ -132,6 +147,13 @@ export async function pruneStorage(
     for (const row of ownerless) {
       if (checked.has(row.sha256)) continue;
       checked.add(row.sha256);
+      if (preview) {
+        preview.add(row.sha256);
+        for (const thumb of await getMediaThumbnailsForParent(db, row.sha256)) {
+          preview.add(thumb.sha256);
+        }
+        continue;
+      }
 
       try {
         const ext = mimeToExt(row.type);

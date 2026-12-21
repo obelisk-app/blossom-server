@@ -21,6 +21,7 @@ import { S3Storage } from "./src/storage/s3.ts";
 import { initPool } from "./src/workers/pool.ts";
 import { buildApp } from "./src/server.ts";
 import { pruneStorage } from "./src/prune/prune.ts";
+import { policyStore, pruneOptions } from "./src/admin/policy.ts";
 
 const configPath = Deno.args[0] ?? "config.yml";
 const config = await loadConfig(configPath);
@@ -118,14 +119,15 @@ const pruneEnabled = config.storage.rules.length > 0 ||
   config.storage.removeWhenNoOwners;
 let pruneTimeout: ReturnType<typeof setTimeout> | undefined;
 if (pruneEnabled) {
+  const store = config.operator ? policyStore(config) : undefined;
   const runPrune = async () => {
+    let interval = config.prune.intervalMs;
     try {
-      const result = await pruneStorage(
-        db,
-        storage,
-        config.storage.rules,
-        config.storage.removeWhenNoOwners,
-      );
+      const options = pruneOptions(config, store?.read().policy);
+      interval = options.interval;
+      const result = options.enabled
+        ? await pruneStorage(db, storage, options.rules, options.ownerless)
+        : { deleted: 0, errors: 0 };
       if (result.deleted > 0 || result.errors > 0) {
         console.log(
           `[prune] deleted=${result.deleted} errors=${result.errors}`,
@@ -134,7 +136,7 @@ if (pruneEnabled) {
     } catch (err) {
       console.error("[prune] Unexpected error in prune loop:", err);
     }
-    pruneTimeout = setTimeout(runPrune, config.prune.intervalMs);
+    pruneTimeout = setTimeout(runPrune, interval);
   };
   pruneTimeout = setTimeout(runPrune, config.prune.initialDelayMs);
 }

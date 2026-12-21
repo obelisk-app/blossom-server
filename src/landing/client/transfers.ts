@@ -8,7 +8,7 @@ import {
 } from "./api.ts";
 import { getNostrProvider, MAX_X_TAGS_PER_EVENT, signBatch } from "./auth.ts";
 import { createClientId, parseBlossomRef, sha256Hex } from "./helpers.ts";
-import type { MirrorItem, UploadFile } from "./types.ts";
+import type { MirrorItem, NostrProvider, UploadFile } from "./types.ts";
 
 export type Item = MirrorItem | UploadFile;
 type Job = { item: Item; hashes: string[] };
@@ -80,6 +80,7 @@ export async function run(
   signal: AbortSignal,
 ) {
   const jobs: Job[] = [];
+  let provider: NostrProvider | undefined;
   for (const item of items) {
     if (!("file" in item)) {
       jobs.push({ item, hashes: item.allHashes });
@@ -112,9 +113,10 @@ export async function run(
       if (requiresAuth(batch[0].item, settings)) {
         for (const { item } of batch) item.status = "signing";
         paint();
-        const provider = getNostrProvider();
         try {
-          if (!provider) throw new Error();
+          signal.throwIfAborted();
+          provider ??= await getNostrProvider(signal);
+          signal.throwIfAborted();
           const cancelled = new Promise<never>((_, reject) =>
             signal.addEventListener("abort", () => reject(signal.reason), {
               once: true,

@@ -3,8 +3,16 @@ import { sha256Hex } from "./helpers.ts";
 
 export const MAX_X_TAGS_PER_EVENT = 60;
 
-export function getNostrProvider(): NostrProvider | undefined {
-  return globalThis.nostr;
+export async function getNostrProvider(
+  signal: AbortSignal,
+): Promise<NostrProvider> {
+  const path = "/signer.js?v=1";
+  const sdk = await import(path);
+  const signer = await sdk.connect(24242, signal);
+  signal.addEventListener("abort", () => void sdk.disconnect(signer), {
+    once: true,
+  });
+  return signer;
 }
 
 /**

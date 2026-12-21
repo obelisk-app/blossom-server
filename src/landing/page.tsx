@@ -36,6 +36,7 @@ export const LandingPage: FC<Props> = async (
           crossorigin="anonymous"
         />
         <link rel="stylesheet" href="/blossom.css?v=1" />
+        <link rel="stylesheet" href="/signer.css?v=1" />
       </head>
       <body>
         <header>
@@ -86,6 +87,7 @@ export const LandingPage: FC<Props> = async (
           </div>
         </main>
         <footer class="wrap">
+          {config.operator && <a href={`/admin?lang=${lang}`}>Admin</a>}
           <a href="https://github.com/hzrd149/blossom">
             {t.docs}
             <i class="icon arrow" />

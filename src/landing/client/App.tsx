@@ -64,21 +64,12 @@ export function App(
       i.error = undefined;
     });
     try {
-      if (batch.some((i) => requiresAuth(i, s)) && !globalThis.nostr) {
-        Object.assign(window, {
-          wnjParams: {
-            accent: "neutral",
-            disableOverflowFix: true,
-            appMetadata: { name: document.title },
-          },
-        });
-        await import("window.nostr.js");
-      }
       approval.current = new AbortController();
       await run(batch, s, parallel, t, paint, approval.current.signal);
     } catch {
       setNotice(t.failed);
     } finally {
+      approval.current?.abort();
       running.current = false;
       approval.current = null;
       setBusy(false);

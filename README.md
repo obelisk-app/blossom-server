@@ -362,6 +362,40 @@ both the response body and an `X-Reason` header.
 
 ## Admin Dashboard
 
+### Obelisk operator panel
+
+For a two-tier Obelisk deployment, keep `dashboard.enabled` false. Set
+`publicDomain` to the HTTPS host, enable `storage.sandboxBlobs`, and configure
+two `*` storage rules backed by `wot/tier1.txt` and `wot/tier2.txt` in the state
+directory. Use absolute paths. Add this section to the server YAML:
+
+```yaml
+operator:
+  publicKey: "<64 lowercase hex digits>"
+  stateDir: /absolute/path/to/blossom-state
+```
+
+The worker from `obelisk-app/obelisk-apps` at `adba333` or later must share this
+directory. `/admin` shows a public sign-in screen. Only the configured operator
+may open a session via a fresh, payload-bound NIP-98 POST. A session lasts ten
+minutes and stays in memory. WoT membership grants no administration rights. A
+two-minute review shows changed fields and a read-only pruning preview using
+existing tiers. Confirming saves the reviewed policy once, backs up the previous
+`config.json` under `operator-backups/` and ends the session. Stale reviews
+fail. No manual deletion endpoint is provided.
+
+`config.json` contains `referenceAccounts` (1–32), `maxHops` (1–3),
+`manualAllow` and `blocked`. The worker checks changes every two seconds.
+Changing roots or depth suspends graph-based admissions during the rebuild. Disk
+limits still apply. The optional `retention` section holds `enabled`,
+`ownerless`, `tier1` and `tier2` (days, 1–3650), and `minutes` (5–1440). Before
+the first save, retention comes from YAML. The scheduler reads policy when each
+cycle starts. An in-progress cycle finishes with its original settings. Actual
+expired files can change with access, ownership and tier changes. Restore a
+previous policy by atomic replacement after reviewing intervening changes.
+
+### Standalone Basic Auth dashboard
+
 Enable the server-rendered admin dashboard (Hono JSX, no separate SPA) to manage
 blobs, users, rules, and reports:
 
@@ -388,7 +422,7 @@ HTTP Basic Auth. It provides pages for:
 ## Development
 
 ```sh
-# Build the landing page client bundle (output: public/client.js)
+# Build public/client.js plus public/signer.js and public/signer.css (Node 22 and npm required at build time).
 # Required before running `deno task dev` or `deno task start` when the
 # landing page is enabled.
 deno task build
