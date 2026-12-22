@@ -5,9 +5,9 @@
     "build": "tsc --noEmit --skipLibCheck --strict --jsx react-jsx --target es2022 --module preserve index.tsx && esbuild index.tsx --jsx=automatic --bundle --minify --format=esm --outfile=../public/signer.js"
   },
   "dependencies": {
-    "@nostr-wot/ui": "file:nostr-wot-ui-2.0.1-obelisk.9.tgz",
+    "@nostr-wot/ui": "file:nostr-wot-ui-2.0.1-obelisk.10.tgz",
     "nostr-tools": "2.23.3",
-    "nostr-wot-sdk": "3.0.1",
+    "nostr-wot-sdk": "3.0.2",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },

@@ -1,10 +1,10 @@
 # Obelisk Blossom signer
 
-`nostr-wot-ui-2.0.1-obelisk.9.tgz` is the same package as the Obelisk staging web
-client. Source:
-[Fabricio333/nostr-wot-sdk, packages/ui, ui-v2.0.1-obelisk.9](https://github.com/Fabricio333/nostr-wot-sdk/tree/ui-v2.0.1-obelisk.9/packages/ui).
-SHA-256: `b36dd388a660081b99e1058e99e5b14a18a5750a50b9b284407e2f57e6ec80f2`.
-The archive includes its GPL-3.0-only license and notice. This separately loaded
+`nostr-wot-ui-2.0.1-obelisk.10.tgz` is the same package as the Obelisk staging
+web client. Source:
+[Fabricio333/nostr-wot-sdk, packages/ui, ui-v2.0.1-obelisk.10](https://github.com/Fabricio333/nostr-wot-sdk/tree/ui-v2.0.1-obelisk.10/packages/ui).
+SHA-256: `5a8d19aabc9b841463fee8f13ac354d803d202f46f6f2e1c2159af3352868474`. The
+archive includes its GPL-3.0-only license and notice. This separately loaded
 signer module uses that license. Run `deno task build` at the project root and
 ship the generated signer CSS and JavaScript with the landing client. All
 generated assets are ignored by Git.
