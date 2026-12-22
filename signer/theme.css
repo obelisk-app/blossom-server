@@ -69,6 +69,8 @@
   border-top-width: 5px;
 }
 .nui-modal .go-back {
+  min-height: 44px;
+  min-width: 44px;
   justify-self: start;
   align-self: flex-start;
   color: #b4f953;
@@ -85,8 +87,8 @@
 }
 .nui-modal .nui-modal-close {
   font-size: 23px;
-  min-height: 36px;
-  min-width: 36px;
+  min-height: 44px;
+  min-width: 44px;
 }
 .nui-modal .brand {
   display: flex;

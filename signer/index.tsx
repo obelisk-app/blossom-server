@@ -4,6 +4,7 @@ import {
   NostrSessionProvider,
 } from "@nostr-wot/ui";
 import { createRoot } from "react-dom/client";
+import { getEventHash, verifyEvent } from "nostr-tools";
 import "@nostr-wot/ui/styles.css";
 import "./theme.css";
 
@@ -15,6 +16,23 @@ const i = document.documentElement.lang === "es"
   : 0;
 const text = (en: string, es: string, pt: string) => [en, es, pt][i];
 const dictionary: Record<string, string> = {
+  "Remote signer connection method": text(
+    "Remote signer connection method",
+    "Método de conexión del firmador",
+    "Método de conexão do assinador",
+  ),
+  'Still waiting? Some signer apps default to "scan once" — try re-opening the scanner.':
+    text(
+      "Still waiting? Try reopening the scanner.",
+      "¿Seguís esperando? Probá abrir de nuevo el escáner.",
+      "Ainda esperando? Tente abrir o leitor novamente.",
+    ),
+  "Approve the request in your signer app, then this will continue automatically. Click to open ↗":
+    text(
+      "Approve this request in your signer app. Open app ↗",
+      "Aprobá la solicitud en tu app de firma. Abrir app ↗",
+      "Aprove a solicitação no seu app de assinatura. Abrir app ↗",
+    ),
   "Scan QR": text("Scan QR", "Escanear QR", "Ler QR"),
   "Connecting": text("Connecting", "Conectando", "Conectando"),
   "Connect": text("Connect", "Conectar", "Conectar"),
@@ -57,11 +75,57 @@ const extension = {
   ),
 };
 const unused = { label: "", hint: "" };
+
+// QR permissions are a request to the external signer. Apply the same scope
+// locally to extensions and pasted bunker links and discard late approvals.
+function scoped(
+  signer: Signer,
+  pubkey: string,
+  kind: 24242 | 27235,
+  signal?: AbortSignal,
+): Signer {
+  let closed = false;
+  function check() {
+    signal?.throwIfAborted();
+    if (closed) throw new DOMException("Disconnected", "AbortError");
+  }
+  return {
+    getPublicKey() {
+      check();
+      return Promise.resolve(pubkey);
+    },
+    async signEvent(request) {
+      check();
+      if (request.kind !== kind) {
+        throw new Error("Unexpected authorization kind");
+      }
+      const expected = getEventHash({ ...request, pubkey });
+      const event = await signer.signEvent(request);
+      check();
+      if (
+        event.pubkey !== pubkey || getEventHash(event) !== expected ||
+        !verifyEvent(event)
+      ) {
+        throw new Error("Unexpected signer response");
+      }
+      return event;
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      await signer.close?.();
+    },
+  };
+}
+
 export async function connect(
   kind: 24242 | 27235,
   signal?: AbortSignal,
 ): Promise<Signer> {
   signal?.throwIfAborted();
+  if (kind !== 24242 && kind !== 27235) {
+    throw new TypeError("Unsupported authorization kind");
+  }
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const previous = document.activeElement;
@@ -102,7 +166,8 @@ export async function connect(
           open
           onClose={cancel}
           closeOnSuccess={false}
-          onLogin={({ signer }) => finish(signer)}
+          onLogin={({ signer, pubkey }) =>
+            finish(scoped(signer, pubkey, kind, signal))}
           layout="create-first"
           title={title}
           subtitle={kind === 27235
@@ -147,6 +212,21 @@ export async function connect(
               pasteUri: text("Paste link", "Pegar enlace", "Colar link"),
               copyUri: text("Copy link", "Copiar enlace", "Copiar link"),
               copied: text("Copied", "Copiado", "Copiado"),
+              copyFailed: text(
+                "Could not copy",
+                "No se pudo copiar",
+                "Não foi possível copiar",
+              ),
+              regenerate: text(
+                "Regenerate connection code",
+                "Regenerar código de conexión",
+                "Gerar novo código de conexão",
+              ),
+              qrCopy: text(
+                "Copy connection link",
+                "Copiar enlace de conexión",
+                "Copiar link de conexão",
+              ),
               signerHint: remote.hint,
             },
           }}

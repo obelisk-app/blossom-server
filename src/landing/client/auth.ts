@@ -6,9 +6,13 @@ export const MAX_X_TAGS_PER_EVENT = 60;
 export async function getNostrProvider(
   signal: AbortSignal,
 ): Promise<NostrProvider> {
-  const path = "/signer.js?v=1";
+  const path = "/signer.js?v=2";
   const sdk = await import(path);
   const signer = await sdk.connect(24242, signal);
+  if (signal.aborted) {
+    await sdk.disconnect(signer);
+    signal.throwIfAborted();
+  }
   signal.addEventListener("abort", () => void sdk.disconnect(signer), {
     once: true,
   });

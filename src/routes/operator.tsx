@@ -83,7 +83,7 @@ export function operatorRouter(
           <title>Obelisk Blossom · Admin</title>
           <link rel="icon" href="/favicon.ico" />
           <link rel="stylesheet" href="/blossom.css?v=6.5.1" />
-          <link rel="stylesheet" href="/signer.css?v=1" />
+          <link rel="stylesheet" href="/signer.css?v=2" />
           <link rel="stylesheet" href="/console.css?v=6.5.1" />
           <link rel="stylesheet" href="/operator.css?v=6.5.1" />
         </head>
@@ -112,7 +112,7 @@ export function operatorRouter(
               <i class="mark" />Blossom
             </div>
           </main>
-          <script type="module" src="/operator.js?v=6.5.1" />
+          <script type="module" src="/operator.js?v=6.5.1-2" />
         </body>
       </html>
     )}`);

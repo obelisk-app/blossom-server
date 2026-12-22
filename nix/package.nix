@@ -17,7 +17,7 @@ let
       npmRoot = ../signer;
       pname = "obelisk-blossom-signer";
       inherit version;
-      packageSourceOverrides."node_modules/@nostr-wot/ui" = ../signer/nostr-wot-ui-2.0.1-obelisk.5.tgz;
+      packageSourceOverrides."node_modules/@nostr-wot/ui" = ../signer/nostr-wot-ui-2.0.1-obelisk.9.tgz;
     };
     npmConfigHook = pkgs.importNpmLock.npmConfigHook;
     npmInstallFlags = [ "--ignore-scripts" ];

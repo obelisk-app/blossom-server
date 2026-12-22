@@ -32,7 +32,7 @@ export const UploadIsland: FC<{ config: Config; available: boolean; t: Copy }> =
                 <p class="load-error" role="alert">{t.unavailable}</p>
                 <noscript>{t.js}</noscript>
               </div>
-              <script src="/client.js?v=3" defer />
+              <script src="/client.js?v=4" defer />
             </>
           )
           : <p role="status">{enabled ? t.unavailable : t.disabled}</p>}

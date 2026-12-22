@@ -125,7 +125,7 @@ function gate(message = "") {
   );
 }
 async function login() {
-  const sdk = await import("/signer.js?v=1");
+  const sdk = await import("/signer.js?v=2");
   const signer = await sdk.connect(27235);
   try {
     const data = await post("challenge");

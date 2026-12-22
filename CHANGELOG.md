@@ -6,7 +6,7 @@
 
 - Add `pubkeysFile` to storage rules: a hot-reloaded file of hex pubkeys, so a large or frequently-changing uploader list (e.g. a web-of-trust sync) doesn't live in config.yml or need a restart. A missing file counts as empty (fail closed). Pruning filters owners of file-scoped rules in memory, since such lists can exceed SQLite's bound-parameter limit.
 - Add `storage.sandboxBlobs` (default off): serve blobs with `Content-Security-Policy: default-src 'none'; sandbox` and `X-Content-Type-Options: nosniff`, so an uploaded HTML/SVG/JS file can't run as a page on the server's origin.
-- Keep Obelisk's reviewed signer, localized uploader and exclusive NIP-98 operator panel on the 6.5.1 runtime, including live tier retention and bounded previews.
+- Keep Obelisk's localized uploader, exclusive NIP-98 operator panel, tier retention and bounded previews on 6.5.1, with signing restricted to the selected account and operation.
 
 ## 6.5.1 - 2026-12-21
 
